@@ -6,3 +6,137 @@
 @media(max-width:900px){.action-grid.manager-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.action-grid.manager-grid,.action-grid.owner-grid{grid-template-columns:1fr;max-width:none}}
 .site-list-heading{margin-top:4px}.site-card-button{min-height:160px;padding:17px;display:flex;flex-direction:column;cursor:pointer;text-align:left;background:#fff;transition:background .15s,border-color .15s,box-shadow .15s}.site-card-button:hover{background:#fbfdfb;border-color:#b8c9ba;box-shadow:0 7px 22px #1e3b270b}.site-card-button:focus-visible{outline:3px solid #9bbba0;outline-offset:2px}.site-card-head{display:flex;align-items:center;gap:11px}.site-card-icon{height:38px;width:38px;display:grid;place-items:center;flex:none;border-radius:9px;background:#edf3ee;color:#4c7657}.site-card-title{display:flex;align-items:center;gap:9px;min-width:0;flex:1}.site-card-title h3{font-size:13px;font-weight:650;line-height:1.35;margin:0;overflow:hidden;text-overflow:ellipsis}.site-card-arrow{color:#7d8a7f;flex:none}.site-address{display:flex;align-items:center;gap:6px;margin:12px 0 0 49px;color:#828e85;font-size:10px}.site-address svg{flex:none}.site-card-footer{display:flex;align-items:flex-end;gap:24px;margin-top:auto;padding:14px 0 0 49px}.site-card-footer>div{display:grid;gap:4px}.site-card-footer small{font-size:9px;color:#919a92}.site-card-footer strong{font-size:10px;color:#4d5d50}.site-open-hint{margin-left:auto;display:flex;align-items:center;gap:3px;color:#456e4c;font-size:10px;font-weight:650;white-space:nowrap}.report-search-row{display:flex;align-items:center;gap:9px}.report-search{height:42px;flex:1}.filter-toggle{height:42px}.filter-count{min-width:19px;height:19px;display:grid;place-items:center;padding:0 5px;border-radius:10px;background:#edf3ed;color:#426b4b;font-size:9px}.filter-panel{margin-top:10px;gap:9px;flex-wrap:wrap}.date-range{display:flex;align-items:flex-end;gap:8px}.date-range label{display:grid;gap:4px;color:#7f8a81;font-size:9px}.date-range .date-filter{min-width:132px}.filter-summary>span{color:#68756c}.filter-summary button{border-radius:5px;padding:5px 7px}.filter-summary button:hover{background:#edf3ed}@media(max-width:760px){.site-grid{grid-template-columns:1fr}.site-card-button{min-height:145px;padding:14px}.site-card-title{align-items:flex-start;flex-direction:column;gap:4px}.site-address{margin-left:49px}.site-card-footer{padding-left:49px;gap:14px}.site-open-hint{font-size:9px}.report-search-row{gap:6px}.report-search{height:39px;min-width:0}.filter-toggle{height:39px;padding:0 9px;font-size:10px}.filter-panel{align-items:stretch}.filter-panel select{flex:1 1 45%;min-width:0}.date-range{flex:1 1 100%}.date-range label{flex:1}.date-range .date-filter{width:100%;min-width:0}}@media print{.report-search-row,.filter-panel{display:none!important}}
+
+
+/* Readability pass: increase small copy without changing the page structure. */
+.btn{font-size:14px}
+.btn.subtle{font-size:13px}
+.eyebrow{font-size:12px}
+.role-badge{font-size:13px}
+.brand-copy strong{font-size:14px}
+.brand-copy small{font-size:10px}
+.role-intro h1{font-size:36px}
+.role-intro p,.welcome-block p{font-size:16px}
+.role-text small{font-size:11px}
+.role-text strong{font-size:22px}
+.role-text>span{font-size:14px}
+.role-select,.session-note{font-size:13px}
+.welcome-block h1{font-size:34px}
+.today-chip{font-size:13px}
+.home-stats span{font-size:13px}
+.home-stats strong{font-size:24px}
+.action-kicker{font-size:11px}
+.action-card strong{font-size:19px}
+.action-description{font-size:13px}
+.action-link,.home-help{font-size:12px}
+.page-head h1{font-size:32px}
+.page-head p{font-size:14px}
+.back-link{font-size:13px}
+.section-head h2{font-size:17px}
+.section-head p,.muted{font-size:12px}
+.site-card-title h3{font-size:15px}
+.site-card-title .status-dot{font-size:11px}
+.site-address{font-size:13px}
+.site-card-footer small{font-size:11px}
+.site-card-footer strong,.site-open-hint{font-size:12px}
+.detail-hero h1{font-size:27px}
+.detail-hero-text>p,.detail-meta{font-size:13px}
+.search-box input{font-size:14px}
+.filter-panel select,.sort-label select,.list-tools select,.date-filter{font-size:13px}
+.filter-chip,.filter-summary,.filter-summary button,.sort-label{font-size:12px}
+.report-title-line>b{font-size:13px}
+.report-main>p{font-size:12px}
+.report-sub,.report-row-right small{font-size:11px}
+.pill{font-size:10px}
+.report-detail-top{font-size:11px}
+.detail-summary small{font-size:10px}
+.detail-summary b{font-size:12px}
+.detail-text-block h3{font-size:14px}
+.detail-text-block p{font-size:13px}
+.modal-head h2{font-size:21px}
+.modal-head p{font-size:12px}
+.form label{font-size:13px}
+.form input:not([type=checkbox]):not([type=file]),.form select,.form textarea{font-size:14px}
+.helper{font-size:12px}
+.optional{font-size:11px}
+.form-section h3{font-size:14px}
+.readonly-field{font-size:12px}
+.weather-copy b{font-size:12px}
+.weather-copy span{font-size:11px}
+.weather-copy small,.upload-area span{font-size:10px}
+.compact-btn{font-size:11px}
+.upload-area b{font-size:12px}
+.selected-files>div,.save-hint{font-size:11px}
+.error-banner{font-size:13px}
+.toast{font-size:13px}
+.filter-count{font-size:11px}
+
+@media(max-width:760px){
+ .brand-copy strong{font-size:12px}
+ .brand-copy small{font-size:9px}
+ .role-intro h1{font-size:29px}
+ .role-intro p,.welcome-block p{font-size:14px}
+ .role-text strong{font-size:20px}
+ .role-text>span{font-size:13px}
+ .role-select,.session-note{font-size:12px}
+ .welcome-block h1{font-size:27px}
+ .today-chip{font-size:11px}
+ .home-stats span{font-size:10px}
+ .home-stats strong{font-size:20px}
+ .action-kicker{font-size:10px}
+ .action-card strong{font-size:16px}
+ .action-description{font-size:12px}
+ .action-link,.home-help{font-size:11px}
+ .page-head h1{font-size:27px}
+ .page-head p{font-size:12px}
+ .page-head>.btn{font-size:11px}
+ .section-head h2{font-size:15px}
+ .section-head p,.muted{font-size:11px}
+ .site-card-title h3{font-size:14px}
+ .site-card-title .status-dot{font-size:10px}
+ .site-address{font-size:12px}
+ .site-card-footer small{font-size:10px}
+ .site-card-footer strong{font-size:11px}
+ .site-open-hint{font-size:10px}
+ .report-search{height:43px}
+ .report-search input{font-size:13px}
+ .filter-toggle{height:43px;font-size:12px}
+ .filter-panel select,.date-filter,.sort-label select{font-size:12px}
+ .filter-chip,.filter-summary,.filter-summary button,.sort-label{font-size:11px}
+ .report-row{min-height:80px}
+ .report-title-line>b{font-size:11px}
+ .report-main>p{font-size:11px}
+ .report-sub{font-size:10px}
+ .pill{font-size:9px}
+ .detail-hero h1{font-size:18px}
+ .detail-hero-text>p,.detail-meta{font-size:10px}
+ .modal-head h2{font-size:18px}
+ .modal-head p{font-size:11px}
+ .form label{font-size:12px}
+ .form input:not([type=checkbox]):not([type=file]),.form select,.form textarea{font-size:14px}
+ .helper{font-size:11px}
+ .form-section h3{font-size:12px}
+ .weather-copy b{font-size:11px}
+ .weather-copy span{font-size:10px}
+ .upload-area b{font-size:11px}
+ .modal-footer .btn{font-size:11px}
+ .error-banner,.toast{font-size:12px}
+}
+
+.report-date span{font-size:11px}
+.report-date strong{font-size:20px}
+.date-range label{font-size:11px}
+.section-note{font-size:11px!important}
+.report-detail-top>span{font-size:11px}
+.error-banner button{font-size:12px}
+.app-footer{font-size:11px}
+@media(max-width:760px){
+ .report-date span{font-size:10px}
+ .date-range label{font-size:11px}
+ .site-card-footer small{font-size:10px}
+ .report-detail-top>span{font-size:10px}
+ .detail-hero-text>p,.detail-meta{font-size:12px}
+ .upload-area span{font-size:11px}
+ .pill{font-size:10px}
+ .app-footer{font-size:10px}
+}
