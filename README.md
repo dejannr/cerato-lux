@@ -32,7 +32,7 @@ Pre prvog starta napravi bazu `cerato_lux` i odgovarajućeg korisnika. Tabele se
 ## Funkcionalnosti MVP-a
 
 - Početni izbor „Rukovodilac” ili „Gazda”, sa izborom sačuvanim samo za trenutnu sesiju.
-- Početna tabla sa velikim karticama za pregled izveštaja, novi izveštaj, pregled gradilišta i dodavanje gradilišta; sadržaj se menja po izabranoj ulozi.
+- Početna tabla sa velikim karticama za izveštaje i gradilišta. Dodavanje gradilišta je dugme unutar ekrana „Gradilišta”; sadržaj se menja po izabranoj ulozi.
 - Zasebni ekrani bez bočne navigacije; forme i detalji se otvaraju kao stranice sa jasnim povratkom.
 - Gradilišta sa nazivom, adresom i gradom; poslednji datum izveštaja na kartici.
 - Dnevni izveštaj po gradilištu i datumu. Jedan izveštaj po gradilištu dnevno; postojeći se uređuje.
