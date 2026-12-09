@@ -31,17 +31,20 @@ Pre prvog starta napravi bazu `cerato_lux` i odgovarajućeg korisnika. Tabele se
 
 ## Funkcionalnosti MVP-a
 
+- Početni izbor „Rukovodilac” ili „Gazda”, sa izborom sačuvanim samo za trenutnu sesiju.
+- Početna tabla sa velikim karticama za pregled izveštaja, novi izveštaj, pregled gradilišta i dodavanje gradilišta; sadržaj se menja po izabranoj ulozi.
+- Zasebni ekrani bez bočne navigacije; forme i detalji se otvaraju kao stranice sa jasnim povratkom.
 - Gradilišta sa nazivom, adresom i gradom; poslednji datum izveštaja na kartici.
 - Dnevni izveštaj po gradilištu i datumu. Jedan izveštaj po gradilištu dnevno; postojeći se uređuje.
 - Ručni unos ukupnog broja radnika i broja vozila; nema imenika radnika ni sačuvanih ekipa.
 - Opis radova, napomene, fotografije, nacrt i slanje.
 - Objedinjena istorija sa pretragom, filterima datuma/gradilišta/statusa/fotografija i sortiranjem.
 - Pregled pojedinačnog izveštaja i štampa u PDF.
-- Prikaz „Gazda · pregled” za demonstraciju read-only interfejsa.
+- Prikaz gazde za pregled izveštaja i gradilišta.
 - Vremenski podaci iz Open-Meteo geokodiraju adresu gradilišta i prikazuju aktuelne uslove. Lokacija se uvek dobija iz profila gradilišta, nikad iz fotografije. Stariji izveštaji prihvataju ručni unos uslova.
 
 ## Ograničenja ove MVP verzije
 
-Ovo je lokalni prototip bez prijave korisnika. Pre umreženog ili javnog korišćenja treba dodati pravu autentifikaciju i dozvole na serveru; izbor prikaza rukovodioca/gazde u MVP-u je samo demonstracija interfejsa. Fotografije se čuvaju na lokalnom disku, a za više uređaja treba postaviti zajednički storage. Prognoza zavisi od internet veze i geokodiranja adrese. Offline rad i automatski podsetnici nisu deo prve verzije.
+Ovo je lokalni prototip bez prijave korisnika. Izbor uloge čuva se u `sessionStorage` do kraja sesije i služi samo za prikaz odgovarajućih ekrana; pre umreženog ili javnog korišćenja treba dodati stvarnu autentifikaciju i serverske dozvole. Fotografije se čuvaju na lokalnom disku, a za više uređaja treba postaviti zajednički storage. Prognoza zavisi od internet veze i geokodiranja adrese. Offline rad i automatski podsetnici nisu deo prve verzije.
 
 Vremenske podatke pruža [Open-Meteo](https://open-meteo.com/en/docs); geokodiranje koristi [Open-Meteo Geocoding API](https://open-meteo.com/en/docs/geocoding-api). Njihovi uslovi korišćenja važe za stvarno korišćenje aplikacije.
