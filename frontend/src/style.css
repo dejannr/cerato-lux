@@ -144,17 +144,18 @@
 
 /* Apple HIG adaptation: readable type, semantic color roles and accessible controls. */
 :root{
- --ui-bg:#f5f7f5;
+ color-scheme:light;
+ --ui-bg:#f5f7f4;
  --ui-surface:#ffffff;
- --ui-surface-muted:#edf2ed;
- --ui-text:#26352b;
- --ui-text-secondary:#536258;
- --ui-text-tertiary:#66756a;
- --ui-border:#d6dfd7;
- --ui-accent:#315f3e;
- --ui-accent-soft:#e8f0e9;
- --ui-danger:#a6382e;
- --ui-focus:#155fca;
+ --ui-surface-muted:#eaf2ec;
+ --ui-text:#1f2a23;
+ --ui-text-secondary:#5d6b60;
+ --ui-text-tertiary:#66746a;
+ --ui-border:#e2e8e2;
+ --ui-accent:#245b40;
+ --ui-accent-soft:#eaf2ec;
+ --ui-danger:#a74c43;
+ --ui-focus:#005fcc;
 }
 html{font-size:100%;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:var(--ui-text);background:var(--ui-bg)}
@@ -283,41 +284,4 @@ button{color:inherit}
  button,input,select,textarea{forced-color-adjust:auto}
  :focus-visible{outline:3px solid Highlight!important;outline-offset:3px}
  .role-dot,.status-dot,.pill{forced-color-adjust:auto}
-}
-@media(prefers-color-scheme:dark){
- :root{
-  color-scheme:dark;
-  --ui-bg:#111713;
-  --ui-surface:#1b241d;
-  --ui-surface-muted:#263329;
-  --ui-text:#f1f5f1;
-  --ui-text-secondary:#c1ccc3;
-  --ui-text-tertiary:#adbaaf;
-  --ui-border:#46544a;
-  --ui-accent:#a8d1ad;
-  --ui-accent-soft:#293c2e;
-  --ui-danger:#ffb4a9;
-  --ui-focus:#7db4ff;
- }
- body,.app-shell,.app-main,.role-screen,.content,.page-overlay{background:var(--ui-bg);color:var(--ui-text)}
- .app-header,.app-footer,.modal,.modal-footer,.modal-head,.report-row,.site-card-button,.action-card,.role-option,.empty-state,.detail-hero,.detail-summary>div,.form input:not([type=checkbox]):not([type=file]),.form select,.form textarea,.search-box,.filter-panel select,.sort-label select,.list-tools select,.date-filter,.readonly-field,.selected-files>div,.weather-box,.page-modal,.filter-panel{background:var(--ui-surface);color:var(--ui-text);border-color:var(--ui-border)}
- .home-stats>div,.report-row,.site-card-button,.action-card,.role-option,.empty-state,.detail-hero,.detail-summary>div,.modal,.modal-head,.modal-footer,.form input:not([type=checkbox]):not([type=file]),.form select,.form textarea,.search-box,.filter-panel select,.sort-label select,.list-tools select,.date-filter,.readonly-field,.selected-files>div,.weather-box{border-color:var(--ui-border)}
- .site-card-icon,.action-icon,.role-icon,.weather-symbol,.empty-icon,.form-section h3>span:first-child,.filter-count{background:var(--ui-surface-muted);color:var(--ui-accent)}
- .role-badge,.home-help,.today-chip,.pill.sent,.filter-chip.chosen{background:var(--ui-accent-soft);color:var(--ui-accent)}
- .pill.draft{background:#44391f;color:#f2d58d}
- .btn.primary{background:#397148;color:#fff;border-color:#397148}
- .btn.secondary,.filter-toggle,.compact-btn{background:#27352b;color:#edf5ee;border-color:#526457}
- .btn.secondary:hover,.filter-toggle:hover,.compact-btn:hover{background:#334638}
- .form input::placeholder,.search-box input::placeholder{color:#bac6bc}
- .weather-copy b,.site-card-footer strong,.site-open-hint{color:var(--ui-text)}
- .modal-head h2,.modal-head p,.form label,.readonly-field,.weather-copy span,.weather-copy small,.helper,.upload-area b,.upload-area span,.detail-summary small,.detail-summary b,.report-detail-top,.detail-text-block p{color:var(--ui-text-secondary)}
- .page-modal{box-shadow:none}
- .page-overlay{background:var(--ui-bg)}
- .upload-area{background:#202b23;border-color:#66776a}
- .toast{background:#e1f1e4;color:#193221}
- .inline-error,.error-banner{background:#422723;color:#ffd5ce;border-color:#71443c}
- .inline-error{color:#ffd5ce}
- .error-banner button{color:#ffd5ce}
- .site-card-button:hover,.action-card:hover,.role-option:hover,.report-row:hover{background:#212d24;border-color:#708574}
- .site-card-button:focus-within{outline-color:var(--ui-focus)}
 }
