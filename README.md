@@ -32,10 +32,9 @@ Pre prvog starta napravi bazu `cerato_lux` i odgovarajućeg korisnika. Tabele se
 ## Funkcionalnosti MVP-a
 
 - Gradilišta sa nazivom, adresom i gradom; poslednji datum izveštaja na kartici.
-- Imenik radnika sa zanimanjem i arhiviranjem; ponovo upotrebljive ekipe.
 - Dnevni izveštaj po gradilištu i datumu. Jedan izveštaj po gradilištu dnevno; postojeći se uređuje.
-- Izbor sačuvane ekipe, predlog radnika iz prethodnog izveštaja i potvrda/izmena prisutnih; automatsko brojanje ili ručni ukupan broj.
-- Broj vozila, opis radova, napomene, fotografije, nacrt i slanje.
+- Ručni unos ukupnog broja radnika i broja vozila; nema imenika radnika ni sačuvanih ekipa.
+- Opis radova, napomene, fotografije, nacrt i slanje.
 - Objedinjena istorija sa pretragom, filterima datuma/gradilišta/statusa/fotografija i sortiranjem.
 - Pregled pojedinačnog izveštaja i štampa u PDF.
 - Prikaz „Gazda · pregled” za demonstraciju read-only interfejsa.

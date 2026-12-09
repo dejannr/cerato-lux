@@ -40,24 +40,6 @@ class Site(Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
-class Worker(Base):
-    __tablename__ = "workers"
-    id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(160))
-    role: Mapped[str] = mapped_column(String(120), default="")
-    active: Mapped[bool] = mapped_column(Boolean, default=True)
-
-class Crew(Base):
-    __tablename__ = "crews"
-    id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(160))
-
-class CrewWorker(Base):
-    __tablename__ = "crew_workers"
-    id: Mapped[int] = mapped_column(primary_key=True)
-    crew_id: Mapped[int] = mapped_column(ForeignKey("crews.id", ondelete="CASCADE"))
-    worker_id: Mapped[int] = mapped_column(ForeignKey("workers.id"))
-
 class Report(Base):
     __tablename__ = "reports"
     __table_args__ = (UniqueConstraint("site_id", "report_date", name="uq_report_site_date"),)
@@ -95,17 +77,13 @@ def db():
     finally: session.close()
 
 class SiteIn(BaseModel): name: str; address: str; city: str = ""; latitude: float | None = None; longitude: float | None = None
-class WorkerIn(BaseModel): name: str; role: str = ""
-class CrewIn(BaseModel): name: str; worker_ids: list[int] = []
 class ReportIn(BaseModel):
     site_id: int
     report_date: date = Field(default_factory=date.today)
     author: str = "Rukovodilac"
     status: str = "draft"
-    worker_ids: list[int] = []
-    worker_count: int = 0
-    crew_name: str = ""
-    vehicle_count: int = 0
+    worker_count: int = Field(default=0, ge=0)
+    vehicle_count: int = Field(default=0, ge=0)
     work_description: str = ""
     notes: str = ""
     weather: str = ""
@@ -116,7 +94,7 @@ def site_json(s: Site, dbs: Session):
 def report_json(r: Report, dbs: Session):
     s = dbs.get(Site, r.site_id)
     photos = dbs.query(Photo).filter_by(report_id=r.id).all()
-    return {"id":r.id,"site_id":r.site_id,"site_name":s.name if s else "","site_address":s.address if s else "","report_date":r.report_date.isoformat(),"author":r.author,"status":r.status,"worker_ids":json.loads(r.worker_ids or "[]"),"worker_names":json.loads(r.worker_names or "[]"),"worker_count":r.worker_count,"crew_name":r.crew_name,"vehicle_count":r.vehicle_count,"work_description":r.work_description,"notes":r.notes,"weather":r.weather,"created_at":r.created_at.isoformat(),"updated_at":r.updated_at.isoformat(),"photos":[{"id":p.id,"url":f"/uploads/{p.filename}","caption":p.caption} for p in photos]}
+    return {"id":r.id,"site_id":r.site_id,"site_name":s.name if s else "","site_address":s.address if s else "","report_date":r.report_date.isoformat(),"author":r.author,"status":r.status,"worker_count":r.worker_count,"vehicle_count":r.vehicle_count,"work_description":r.work_description,"notes":r.notes,"weather":r.weather,"created_at":r.created_at.isoformat(),"updated_at":r.updated_at.isoformat(),"photos":[{"id":p.id,"url":f"/uploads/{p.filename}","caption":p.caption} for p in photos]}
 def save_report(data: ReportIn, dbs: Session, existing: Report | None = None):
     if data.status not in ("draft", "sent"): raise HTTPException(422,"Neispravan status.")
     site = dbs.get(Site, data.site_id)
@@ -124,10 +102,11 @@ def save_report(data: ReportIn, dbs: Session, existing: Report | None = None):
     r = existing or Report(site_id=data.site_id, report_date=data.report_date)
     if existing and (existing.site_id != data.site_id or existing.report_date != data.report_date):
         raise HTTPException(409,"Jedan izveštaj po gradilištu i danu; promenite postojeći izveštaj.")
-    r.author=data.author; r.status=data.status; r.worker_ids=json.dumps(data.worker_ids)
-    r.worker_names=json.dumps([w.name for w in dbs.query(Worker).filter(Worker.id.in_(data.worker_ids)).all()])
-    r.worker_count=len(data.worker_ids) if data.worker_ids else data.worker_count
-    r.crew_name=data.crew_name; r.vehicle_count=data.vehicle_count; r.work_description=data.work_description; r.notes=data.notes; r.weather=data.weather
+    r.author=data.author; r.status=data.status
+    # Retain legacy columns for compatibility with databases created by the first MVP revision.
+    r.worker_ids="[]"; r.worker_names="[]"; r.crew_name=""
+    r.worker_count=data.worker_count
+    r.vehicle_count=data.vehicle_count; r.work_description=data.work_description; r.notes=data.notes; r.weather=data.weather
     dbs.add(r); dbs.commit(); dbs.refresh(r); return r
 
 @app.get("/api/health")
@@ -150,27 +129,8 @@ def archive_site(sid:int,db:Session=Depends(db)):
     if not s: raise HTTPException(404,"Gradilište nije pronađeno.")
     s.active=False; db.commit(); return {"ok":True}
 
-@app.get("/api/workers")
-def list_workers(db:Session=Depends(db)): return [{"id":w.id,"name":w.name,"role":w.role,"active":w.active} for w in db.query(Worker).order_by(Worker.active.desc(),Worker.name).all()]
-@app.post("/api/workers")
-def create_worker(data:WorkerIn,db:Session=Depends(db)):
-    w=Worker(**data.model_dump()); db.add(w); db.commit(); db.refresh(w); return {"id":w.id,"name":w.name,"role":w.role,"active":w.active}
-@app.patch("/api/workers/{wid}")
-def archive_worker(wid:int,db:Session=Depends(db)):
-    w=db.get(Worker,wid)
-    if not w: raise HTTPException(404,"Radnik nije pronađen.")
-    w.active=False; db.commit(); return {"ok":True}
-@app.get("/api/crews")
-def list_crews(db:Session=Depends(db)):
-    return [{"id":c.id,"name":c.name,"worker_ids":[x.worker_id for x in db.query(CrewWorker).filter_by(crew_id=c.id).all()]} for c in db.query(Crew).order_by(Crew.name).all()]
-@app.post("/api/crews")
-def create_crew(data:CrewIn,db:Session=Depends(db)):
-    c=Crew(name=data.name); db.add(c); db.flush()
-    for wid in data.worker_ids: db.add(CrewWorker(crew_id=c.id,worker_id=wid))
-    db.commit(); db.refresh(c); return {"id":c.id,"name":c.name,"worker_ids":data.worker_ids}
-
 @app.get("/api/reports")
-def list_reports(q:str="",site_ids:str="",status:str="",from_date:date|None=None,to_date:date|None=None,with_photos:bool=False,sort:str="newest",worker_id:int|None=None,db:Session=Depends(db)):
+def list_reports(q:str="",site_ids:str="",status:str="",from_date:date|None=None,to_date:date|None=None,with_photos:bool=False,sort:str="newest",db:Session=Depends(db)):
     query=db.query(Report)
     if q: query=query.filter(or_(Report.work_description.ilike(f"%{q}%"),Report.notes.ilike(f"%{q}%"),Report.author.ilike(f"%{q}%")))
     ids=[int(x) for x in site_ids.split(",") if x.strip().isdigit()]
@@ -178,7 +138,6 @@ def list_reports(q:str="",site_ids:str="",status:str="",from_date:date|None=None
     if status in ("draft","sent"): query=query.filter(Report.status==status)
     if from_date: query=query.filter(Report.report_date>=from_date)
     if to_date: query=query.filter(Report.report_date<=to_date)
-    if worker_id: query=query.filter(Report.worker_ids.like(f"%{worker_id}%"))
     rows=query.order_by(Report.updated_at.desc() if sort=="updated" else Report.report_date.asc() if sort=="oldest" else Report.report_date.desc()).all()
     if with_photos: rows=[r for r in rows if db.query(Photo.id).filter_by(report_id=r.id).first()]
     return [report_json(r,db) for r in rows]
