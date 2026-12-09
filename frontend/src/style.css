@@ -155,7 +155,7 @@
  --ui-accent:#245b40;
  --ui-accent-soft:#eaf2ec;
  --ui-danger:#a74c43;
- --ui-focus:#005fcc;
+ --ui-focus:#245b40;
 }
 html{font-size:100%;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:var(--ui-text);background:var(--ui-bg)}
@@ -251,7 +251,7 @@ button{color:inherit}
  .filter-summary,.filter-summary button,.sort-label{font-size:13px}.list-actions{gap:8px}.list-actions .sort-label{gap:6px}.list-actions .sort-label select{font-size:14px;min-height:44px;max-width:150px}.export-btn{min-height:44px;padding-inline:11px;font-size:13px}
  .report-row{min-height:96px;gap:10px;padding:14px 10px}.report-date{width:44px;height:48px}.report-date strong{font-size:22px}.report-date span{font-size:12px}
  .report-title-line{flex-wrap:wrap;gap:7px}.report-title-line>b{font-size:14px;white-space:normal;max-width:none}
- .report-main>p{font-size:13px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+ .report-main>p,.report-description{font-size:13px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
  .report-sub{font-size:12px;gap:10px;flex-wrap:wrap}.report-row-right{gap:4px}.report-row-right small{display:flex;font-size:12px}
  .report-section-head{display:block}.list-tools{margin-top:12px;flex-wrap:wrap}.list-tools .search-box{min-width:0;flex:1 1 100%}.list-tools select{font-size:14px;min-height:44px;max-width:none;flex:1}
  .detail-hero{padding:16px;gap:12px;flex-wrap:wrap}.detail-image{height:88px;width:72px}.detail-hero h1{font-size:21px}.detail-hero-text .eyebrow{font-size:12px}.detail-hero-text>p,.detail-meta{font-size:14px}.detail-actions{position:static;flex-direction:row;flex-wrap:wrap;width:100%;margin-top:8px}.detail-actions .btn{min-height:44px;height:auto;font-size:13px;padding-inline:10px}
@@ -274,6 +274,27 @@ button{color:inherit}
  .report-search-row{flex-wrap:wrap}.report-search{flex-basis:100%}.filter-toggle{width:100%;justify-content:center}
  .list-actions{width:100%;justify-content:space-between}.list-actions .sort-label{flex:1}.list-actions .sort-label select{max-width:160px}
  .detail-summary{grid-template-columns:1fr}.report-sub{gap:7px}
+}
+body{min-width:320px}
+.site-card-title .site-card-name{font-size:15px;font-weight:650;line-height:1.35;color:var(--ui-text);overflow-wrap:anywhere}
+.site-card-footer>span:not(.site-open-hint){display:grid;gap:4px}
+.report-modal-form{display:flex;flex:1;min-height:0;flex-direction:column;overflow:hidden}
+.report-modal-form .report-form-scroll{flex:1;min-height:0}
+.field-output{display:grid;gap:6px;color:var(--ui-text-secondary);font-size:14px;font-weight:600}
+.pill.draft{color:#735b1f}
+.report-description{display:block;margin:6px 0;color:var(--ui-text-secondary);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.filter-panel[hidden]{display:none!important}
+.empty-state>h2{font-size:17px;line-height:1.35;color:var(--ui-text);margin:0}
+.sort-control{display:flex;align-items:center;gap:8px;color:var(--ui-text-secondary);font-size:14px;white-space:nowrap}
+.sort-control select{min-height:44px}
+.modal:focus{outline:none}
+.skip-link{position:fixed;z-index:100;top:-80px;left:16px;min-height:44px;padding:10px 14px;border:2px solid var(--ui-focus);border-radius:8px;background:var(--ui-surface);color:var(--ui-accent);font-size:14px;font-weight:650;box-shadow:0 4px 16px #1f2a2330}
+.skip-link:focus{top:12px}
+@media(max-width:380px){
+ .app-header{flex-wrap:wrap;row-gap:8px}
+ .app-header>.brand-home{width:100%}
+ .header-right{width:100%;justify-content:flex-end}
+ .brand-copy small{display:none}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 @media(prefers-contrast:more){
