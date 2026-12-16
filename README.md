@@ -1,4 +1,4 @@
-# Cerato Lux
+# Luks Elektro — Terenski dnevnik
 
 Prototip za dnevne izveštaje sa gradilišta. Interfejs je na srpskom latinicom i prilagođen telefonu i računaru.
 

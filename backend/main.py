@@ -87,7 +87,7 @@ class AuthSession(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime, index=True)
 
 Base.metadata.create_all(engine)
-app = FastAPI(title="Cerato Lux API", version="0.1.0")
+app = FastAPI(title="Luks Elektro — Terenski dnevnik API", version="0.1.0")
 app.add_middleware(CORSMiddleware, allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"], allow_methods=["*"], allow_headers=["*"], allow_credentials=True)
 
 def db():
@@ -177,7 +177,7 @@ def save_report(data: ReportIn, dbs: Session, existing: Report | None = None):
     dbs.add(r); dbs.commit(); dbs.refresh(r); return r
 
 @app.get("/api/health")
-def health(): return {"ok":True,"app":"Cerato Lux"}
+def health(): return {"ok":True,"app":"Luks Elektro — Terenski dnevnik"}
 
 @app.post("/api/auth/login")
 def login(data: LoginIn, response: Response, request: Request, session: Session = Depends(db)):

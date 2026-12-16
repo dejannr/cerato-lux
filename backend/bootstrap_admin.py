@@ -1,4 +1,4 @@
-"""Create the first Cerato Lux administrator for a new database."""
+"""Create the first Luks Elektro administrator for a new database."""
 from __future__ import annotations
 
 import getpass
@@ -12,7 +12,7 @@ from backend.main import SessionLocal, User, password_hash
 
 def main() -> None:
     username = input("Admin username: ").strip().lower()
-    full_name = input("Admin full name: ").strip()
+    full_name = input("Luks Elektro admin full name: ").strip()
     password = getpass.getpass("Initial password (at least 10 characters): ")
     if len(password) < 10:
         raise SystemExit("Password must contain at least 10 characters.")
