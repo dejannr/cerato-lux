@@ -306,3 +306,25 @@ body{min-width:320px}
  :focus-visible{outline:3px solid Highlight!important;outline-offset:3px}
  .role-dot,.status-dot,.pill{forced-color-adjust:auto}
 }
+.auth-card{width:min(100%,460px);display:grid;gap:16px;padding:36px;border:1px solid var(--ui-border);border-radius:18px;background:var(--ui-surface);box-shadow:0 18px 55px #1f2a2314}
+.auth-screen{width:100%;max-width:none;flex:1;margin:0;padding:40px 20px;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 45%,#e9f1eb 0,transparent 58%)}
+.auth-card h1{margin:-8px 0 0;color:var(--ui-text);font-size:30px}
+.auth-card>p{margin:0 0 4px;color:var(--ui-text-secondary);line-height:1.55}
+.auth-card label,.user-form-fields label{display:grid;gap:7px;color:var(--ui-text);font-size:14px;font-weight:600}
+.auth-card input,.user-form-fields input:not([type=checkbox]),.user-form-fields select{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--ui-border);border-radius:8px;background:var(--ui-surface);color:var(--ui-text);font:inherit}
+.auth-icon{width:48px;height:48px;display:grid;place-items:center;border-radius:14px;background:#e9f2ec;color:var(--ui-accent)}
+.auth-submit{width:100%;justify-content:center;min-height:48px;margin-top:4px}
+.users-table-wrap{overflow:auto;border:1px solid var(--ui-border);border-radius:12px;background:var(--ui-surface)}
+.users-table{width:100%;border-collapse:collapse;text-align:left}
+.users-table th,.users-table td{padding:14px 16px;border-bottom:1px solid var(--ui-border);white-space:nowrap}
+.users-table th{color:var(--ui-text-secondary);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.users-table td{color:var(--ui-text);font-size:14px}
+.users-table tbody tr:last-child td{border-bottom:0}
+.user-role-pill{display:inline-flex;padding:5px 9px;border-radius:20px;background:#edf2ee;color:var(--ui-text);font-size:12px;font-weight:650}
+.user-form{width:min(100%,560px);max-height:calc(100vh - 40px);overflow:auto}
+.user-form-fields{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:8px 0 20px}
+.user-active-check{grid-column:1/-1;display:flex!important;align-items:center;gap:10px!important}
+.user-active-check input{width:18px;height:18px}
+.success-banner{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;margin-bottom:16px;border:1px solid #9dc9a7;border-radius:9px;background:#edf8ef;color:#225c31}
+.success-banner button{border:0;background:transparent;color:inherit;font-weight:650;cursor:pointer}
+@media(max-width:600px){.auth-card{padding:26px 20px}.user-form-fields{grid-template-columns:1fr}.users-table th,.users-table td{padding:11px 12px}}

@@ -1,6 +1,6 @@
 # Cerato Lux
 
-Početni MVP za dnevne izveštaje sa gradilišta. Interfejs je na srpskom latinicom i prilagođen telefonu i računaru.
+Prototip za dnevne izveštaje sa gradilišta. Interfejs je na srpskom latinicom i prilagođen telefonu i računaru.
 
 ## Biblioteke
 
@@ -31,8 +31,10 @@ Pre prvog starta napravi bazu `cerato_lux` i odgovarajućeg korisnika. Tabele se
 
 ## Funkcionalnosti MVP-a
 
-- Početni izbor „Rukovodilac” ili „Gazda”, sa izborom sačuvanim samo za trenutnu sesiju.
-- Početna tabla sa velikim karticama za izveštaje i gradilišta. Dodavanje gradilišta je dugme unutar ekrana „Gradilišta”; sadržaj se menja po izabranoj ulozi.
+- Prijava korisničkim imenom i lozinkom; sesija se čuva u HttpOnly kolačiću.
+- Tri uloge: administrator (sve funkcije i upravljanje korisnicima), rukovodilac (unos i izmena podataka) i direktor (pregled bez izmena).
+- Administratori dodaju i deaktiviraju korisnike, dodeljuju uloge i postavljaju/poništavaju lozinke.
+- Početna tabla sa karticama za izveštaje i gradilišta. Dodavanje gradilišta je dugme unutar ekrana „Gradilišta”; sadržaj se menja po ulozi.
 - Zasebni ekrani bez bočne navigacije; forme i detalji se otvaraju kao stranice sa jasnim povratkom.
 - Gradilišta sa nazivom, adresom i gradom; poslednji datum izveštaja na kartici.
 - Dnevni izveštaj po gradilištu i datumu. Jedan izveštaj po gradilištu dnevno; postojeći se uređuje.
@@ -40,11 +42,11 @@ Pre prvog starta napravi bazu `cerato_lux` i odgovarajućeg korisnika. Tabele se
 - Opis radova, napomene, fotografije, nacrt i slanje.
 - Objedinjena istorija sa pretragom, filterima datuma/gradilišta/statusa/fotografija i sortiranjem.
 - Pregled pojedinačnog izveštaja i štampa u PDF.
-- Prikaz gazde za pregled izveštaja i gradilišta.
+- Prikaz direktora za pregled izveštaja i gradilišta.
 - Vremenski podaci iz Open-Meteo geokodiraju adresu gradilišta i prikazuju aktuelne uslove. Lokacija se uvek dobija iz profila gradilišta, nikad iz fotografije. Stariji izveštaji prihvataju ručni unos uslova.
 
 ## Ograničenja ove MVP verzije
 
-Ovo je lokalni prototip bez prijave korisnika. Izbor uloge čuva se u `sessionStorage` do kraja sesije i služi samo za prikaz odgovarajućih ekrana; pre umreženog ili javnog korišćenja treba dodati stvarnu autentifikaciju i serverske dozvole. Fotografije se čuvaju na lokalnom disku, a za više uređaja treba postaviti zajednički storage. Prognoza zavisi od internet veze i geokodiranja adrese. Offline rad i automatski podsetnici nisu deo prve verzije.
+Lozinke se čuvaju kao scrypt heš, a API proverava prijavu i dozvole na serveru. Za novu bazu prvi administrator se kreira komandom `python -m backend.bootstrap_admin` (interaktivno unosi se ime i lozinka). Fotografije se čuvaju na lokalnom disku, a za više uređaja treba postaviti zajedničko skladište. Prognoza zavisi od internet veze i geokodiranja adrese. Offline rad i automatski podsetnici nisu deo prve verzije.
 
 Vremenske podatke pruža [Open-Meteo](https://open-meteo.com/en/docs); geokodiranje koristi [Open-Meteo Geocoding API](https://open-meteo.com/en/docs/geocoding-api). Njihovi uslovi korišćenja važe za stvarno korišćenje aplikacije.

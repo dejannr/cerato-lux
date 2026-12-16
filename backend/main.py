@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import json
+import hashlib
+import hmac
 import os
+import secrets
 import shutil
 import uuid
 from datetime import date, datetime, time, timedelta
@@ -10,9 +13,9 @@ from urllib.parse import urlencode
 from urllib.request import urlopen
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, Response, UploadFile
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, create_engine, or_
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
@@ -66,15 +69,72 @@ class Photo(Base):
     filename: Mapped[str] = mapped_column(String(300))
     caption: Mapped[str] = mapped_column(String(240), default="")
 
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(String(80), unique=True, index=True)
+    full_name: Mapped[str] = mapped_column(String(160))
+    password_hash: Mapped[str] = mapped_column(String(300))
+    role: Mapped[str] = mapped_column(String(20), default="operator")
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+class AuthSession(Base):
+    __tablename__ = "auth_sessions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+
 Base.metadata.create_all(engine)
 app = FastAPI(title="Cerato Lux API", version="0.1.0")
-app.add_middleware(CORSMiddleware, allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"], allow_methods=["*"], allow_headers=["*"])
-app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
+app.add_middleware(CORSMiddleware, allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"], allow_methods=["*"], allow_headers=["*"], allow_credentials=True)
 
 def db():
     session = SessionLocal()
     try: yield session
     finally: session.close()
+
+ROLES = {"admin", "operator", "director"}
+SESSION_COOKIE = "cerato_session"
+def password_hash(password: str) -> str:
+    salt = secrets.token_bytes(16)
+    digest = hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1)
+    return f"scrypt${salt.hex()}${digest.hex()}"
+
+def verify_password(password: str, encoded: str) -> bool:
+    try:
+        scheme, salt_hex, digest_hex = encoded.split("$", 2)
+        if scheme != "scrypt": return False
+        digest = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt_hex), n=2**14, r=8, p=1)
+        return hmac.compare_digest(digest.hex(), digest_hex)
+    except (ValueError, TypeError): return False
+
+def user_json(user: User):
+    return {"id": user.id, "username": user.username, "full_name": user.full_name, "role": user.role, "active": user.active, "created_at": user.created_at.isoformat()}
+
+def current_user(request: Request, session: Session = Depends(db)) -> User:
+    token = request.cookies.get(SESSION_COOKIE)
+    if not token: raise HTTPException(401, "Prijavite se da biste nastavili.")
+    auth = session.query(AuthSession).filter_by(token_hash=hashlib.sha256(token.encode()).hexdigest()).first()
+    if not auth or auth.expires_at <= datetime.utcnow(): raise HTTPException(401, "Sesija je istekla. Prijavite se ponovo.")
+    user = session.get(User, auth.user_id)
+    if not user or not user.active: raise HTTPException(401, "Korisnički nalog nije aktivan.")
+    return user
+
+def require_admin(user: User = Depends(current_user)) -> User:
+    if user.role != "admin": raise HTTPException(403, "Ovu radnju može da izvrši samo administrator.")
+    return user
+
+def require_editor(user: User = Depends(current_user)) -> User:
+    if user.role not in ("admin", "operator"): raise HTTPException(403, "Nemate dozvolu za izmenu podataka.")
+    return user
+
+@app.get("/uploads/{filename}")
+def get_upload(filename: str, user: User = Depends(current_user)):
+    path=(UPLOAD_DIR / filename).resolve()
+    if path.parent != UPLOAD_DIR.resolve() or not path.is_file(): raise HTTPException(404,"Fotografija nije pronađena.")
+    return FileResponse(path)
 
 class SiteIn(BaseModel): name: str; address: str; city: str = ""; latitude: float | None = None; longitude: float | None = None
 class ReportIn(BaseModel):
@@ -87,6 +147,13 @@ class ReportIn(BaseModel):
     work_description: str = ""
     notes: str = ""
     weather: str = ""
+
+class LoginIn(BaseModel): username: str; password: str
+class UserIn(BaseModel):
+    username: str
+    full_name: str
+    password: str = Field(min_length=10)
+    role: str
 
 def site_json(s: Site, dbs: Session):
     latest = dbs.query(Report).filter_by(site_id=s.id).order_by(Report.report_date.desc()).first()
@@ -112,25 +179,87 @@ def save_report(data: ReportIn, dbs: Session, existing: Report | None = None):
 @app.get("/api/health")
 def health(): return {"ok":True,"app":"Cerato Lux"}
 
+@app.post("/api/auth/login")
+def login(data: LoginIn, response: Response, request: Request, session: Session = Depends(db)):
+    user = session.query(User).filter_by(username=data.username.strip().lower()).first()
+    if not user or not user.active or not verify_password(data.password, user.password_hash):
+        raise HTTPException(401, "Korisničko ime ili lozinka nisu ispravni.")
+    token = secrets.token_urlsafe(32)
+    session.add(AuthSession(user_id=user.id, token_hash=hashlib.sha256(token.encode()).hexdigest(), expires_at=datetime.utcnow()+timedelta(days=14)))
+    session.commit()
+    response.set_cookie(SESSION_COOKIE, token, httponly=True, secure=request.url.scheme == "https", samesite="lax", max_age=14*24*60*60, path="/")
+    return {"user": user_json(user)}
+
+@app.post("/api/auth/logout")
+def logout(request: Request, response: Response, session: Session = Depends(db)):
+    token=request.cookies.get(SESSION_COOKIE)
+    if token:
+        session.query(AuthSession).filter_by(token_hash=hashlib.sha256(token.encode()).hexdigest()).delete()
+        session.commit()
+    response.delete_cookie(SESSION_COOKIE, path="/")
+    return {"ok": True}
+
+@app.get("/api/auth/me")
+def auth_me(user: User = Depends(current_user)):
+    return {"user": user_json(user)}
+
+class UserUpdate(BaseModel):
+    full_name: str
+    role: str
+    active: bool = True
+    password: str | None = Field(default=None, min_length=10)
+
+@app.get("/api/admin/users")
+def list_users(session: Session = Depends(db), admin: User = Depends(require_admin)):
+    return [user_json(u) for u in session.query(User).order_by(User.created_at, User.username).all()]
+
+@app.post("/api/admin/users")
+def create_user(data: UserIn, session: Session = Depends(db), admin: User = Depends(require_admin)):
+    username=data.username.strip().lower()
+    if not username or len(username)>80 or any(c.isspace() for c in username): raise HTTPException(422,"Korisničko ime mora biti bez razmaka i do 80 znakova.")
+    if data.role not in ROLES: raise HTTPException(422,"Izabrana uloga nije ispravna.")
+    if not data.full_name.strip(): raise HTTPException(422,"Ime i prezime su obavezni.")
+    if session.query(User).filter_by(username=username).first(): raise HTTPException(409,"Korisničko ime je već zauzeto.")
+    user=User(username=username, full_name=data.full_name.strip(), password_hash=password_hash(data.password), role=data.role, active=True)
+    session.add(user); session.commit(); session.refresh(user)
+    return user_json(user)
+
+@app.put("/api/admin/users/{user_id}")
+def update_user(user_id: int, data: UserUpdate, session: Session = Depends(db), admin: User = Depends(require_admin)):
+    user=session.get(User,user_id)
+    if not user: raise HTTPException(404,"Korisnik nije pronađen.")
+    if data.role not in ROLES: raise HTTPException(422,"Izabrana uloga nije ispravna.")
+    if not data.full_name.strip(): raise HTTPException(422,"Ime i prezime su obavezni.")
+    if user.role == "admin" and user.active and (not data.active or data.role != "admin"):
+        remaining=session.query(User).filter(User.role=="admin",User.active.is_(True),User.id!=user.id).count()
+        if remaining == 0: raise HTTPException(409,"U sistemu mora ostati najmanje jedan aktivan administrator.")
+    password_changed=bool(data.password)
+    user.full_name=data.full_name.strip(); user.role=data.role; user.active=data.active
+    if password_changed: user.password_hash=password_hash(data.password)
+    session.commit(); session.refresh(user)
+    if not user.active or user.role != "admin" or password_changed:
+        session.query(AuthSession).filter_by(user_id=user.id).delete(); session.commit()
+    return user_json(user)
+
 @app.get("/api/sites")
-def list_sites(db: Session=Depends(db)): return [site_json(s,db) for s in db.query(Site).order_by(Site.active.desc(),Site.name).all()]
+def list_sites(db: Session=Depends(db), user: User=Depends(current_user)): return [site_json(s,db) for s in db.query(Site).order_by(Site.active.desc(),Site.name).all()]
 @app.post("/api/sites")
-def create_site(data: SiteIn, db: Session=Depends(db)):
+def create_site(data: SiteIn, db: Session=Depends(db), user: User=Depends(require_editor)):
     s=Site(**data.model_dump()); db.add(s); db.commit(); db.refresh(s); return site_json(s,db)
 @app.put("/api/sites/{sid}")
-def update_site(sid:int,data:SiteIn,db:Session=Depends(db)):
+def update_site(sid:int,data:SiteIn,db:Session=Depends(db),user:User=Depends(require_editor)):
     s=db.get(Site,sid)
     if not s: raise HTTPException(404,"Gradilište nije pronađeno.")
     for k,v in data.model_dump().items(): setattr(s,k,v)
     db.commit(); return site_json(s,db)
 @app.delete("/api/sites/{sid}")
-def archive_site(sid:int,db:Session=Depends(db)):
+def archive_site(sid:int,db:Session=Depends(db),user:User=Depends(require_editor)):
     s=db.get(Site,sid)
     if not s: raise HTTPException(404,"Gradilište nije pronađeno.")
     s.active=False; db.commit(); return {"ok":True}
 
 @app.get("/api/reports")
-def list_reports(q:str="",site_ids:str="",status:str="",from_date:date|None=None,to_date:date|None=None,with_photos:bool=False,sort:str="newest",db:Session=Depends(db)):
+def list_reports(q:str="",site_ids:str="",status:str="",from_date:date|None=None,to_date:date|None=None,with_photos:bool=False,sort:str="newest",db:Session=Depends(db),user:User=Depends(current_user)):
     query=db.query(Report)
     if q: query=query.filter(or_(Report.work_description.ilike(f"%{q}%"),Report.notes.ilike(f"%{q}%"),Report.author.ilike(f"%{q}%")))
     ids=[int(x) for x in site_ids.split(",") if x.strip().isdigit()]
@@ -142,21 +271,21 @@ def list_reports(q:str="",site_ids:str="",status:str="",from_date:date|None=None
     if with_photos: rows=[r for r in rows if db.query(Photo.id).filter_by(report_id=r.id).first()]
     return [report_json(r,db) for r in rows]
 @app.get("/api/reports/{rid}")
-def get_report(rid:int,db:Session=Depends(db)):
+def get_report(rid:int,db:Session=Depends(db),user:User=Depends(current_user)):
     r=db.get(Report,rid)
     if not r: raise HTTPException(404,"Izveštaj nije pronađen.")
     return report_json(r,db)
 @app.post("/api/reports")
-def create_report(data:ReportIn,db:Session=Depends(db)):
+def create_report(data:ReportIn,db:Session=Depends(db),user:User=Depends(require_editor)):
     if db.query(Report).filter_by(site_id=data.site_id,report_date=data.report_date).first(): raise HTTPException(409,"Za ovo gradilište već postoji izveštaj za izabrani dan.")
     return report_json(save_report(data,db),db)
 @app.put("/api/reports/{rid}")
-def update_report(rid:int,data:ReportIn,db:Session=Depends(db)):
+def update_report(rid:int,data:ReportIn,db:Session=Depends(db),user:User=Depends(require_editor)):
     r=db.get(Report,rid)
     if not r: raise HTTPException(404,"Izveštaj nije pronađen.")
     return report_json(save_report(data,db,r),db)
 @app.delete("/api/reports/{rid}")
-def delete_report(rid:int,db:Session=Depends(db)):
+def delete_report(rid:int,db:Session=Depends(db),user:User=Depends(require_admin)):
     r=db.get(Report,rid)
     if not r: raise HTTPException(404,"Izveštaj nije pronađen.")
     for p in db.query(Photo).filter_by(report_id=rid):
@@ -165,7 +294,7 @@ def delete_report(rid:int,db:Session=Depends(db)):
         db.delete(p)
     db.delete(r); db.commit(); return {"ok":True}
 @app.post("/api/reports/{rid}/photos")
-async def add_photo(rid:int,file:UploadFile=File(...),db:Session=Depends(db)):
+async def add_photo(rid:int,file:UploadFile=File(...),db:Session=Depends(db),user:User=Depends(require_editor)):
     if not db.get(Report,rid): raise HTTPException(404,"Izveštaj nije pronađen.")
     if file.content_type not in ("image/jpeg","image/png","image/webp"): raise HTTPException(415,"Podržani formati su JPG, PNG i WebP.")
     raw=await file.read()
@@ -185,7 +314,7 @@ async def add_photo(rid:int,file:UploadFile=File(...),db:Session=Depends(db)):
     p=Photo(report_id=rid,filename=name); db.add(p); db.commit(); db.refresh(p); return {"id":p.id,"url":f"/uploads/{p.filename}","caption":""}
 
 @app.get("/api/weather")
-def weather(site_id:int,report_date:date=Query(default_factory=date.today),db:Session=Depends(db)):
+def weather(site_id:int,report_date:date=Query(default_factory=date.today),db:Session=Depends(db),user:User=Depends(current_user)):
     s=db.get(Site,site_id)
     if not s: raise HTTPException(404,"Gradilište nije pronađeno.")
     if report_date < date.today(): raise HTTPException(422,"Prognoza nije dostupna za prošli datum. Unesite vremenske uslove ručno.")
@@ -207,6 +336,6 @@ def weather_text(code):
     return {0:"Vedro",1:"Pretežno vedro",2:"Delimično oblačno",3:"Oblačno",45:"Magla",48:"Magla",51:"Slaba rosulja",53:"Rosulja",55:"Jaka rosulja",61:"Slaba kiša",63:"Kiša",65:"Jaka kiša",71:"Slab sneg",73:"Sneg",75:"Jak sneg",80:"Pljuskovi",81:"Pljuskovi",82:"Jaki pljuskovi",95:"Grmljavina",96:"Grmljavina",99:"Grmljavina"}.get(code,"Promenljivo")
 
 @app.get("/api/summary")
-def summary(db:Session=Depends(db)):
+def summary(db:Session=Depends(db),user:User=Depends(current_user)):
     sites=db.query(Site).filter_by(active=True).all(); reports=db.query(Report).all(); today=date.today()
     return {"site_count":len(sites),"today_reports":sum(r.report_date==today for r in reports),"draft_count":sum(r.status=="draft" for r in reports),"report_count":len(reports)}
