@@ -14,12 +14,14 @@ from urllib.request import urlopen
 
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, Response, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, create_engine, or_
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 from PIL import Image
+from argon2 import PasswordHasher, Type
+from argon2.exceptions import InvalidHashError, VerifyMismatchError
 
 load_dotenv()
 ROOT = Path(__file__).resolve().parent.parent
@@ -86,9 +88,30 @@ class AuthSession(Base):
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime, index=True)
 
+class LoginThrottle(Base):
+    __tablename__ = "login_throttles"
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    failures: Mapped[int] = mapped_column(Integer, default=0)
+    window_started: Mapped[datetime] = mapped_column(DateTime)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+class UserSecurity(Base):
+    __tablename__ = "user_security"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    must_change_password: Mapped[bool] = mapped_column(Boolean, default=False)
+
 Base.metadata.create_all(engine)
 app = FastAPI(title="Luks Elektro — Terenski dnevnik API", version="0.1.0")
-app.add_middleware(CORSMiddleware, allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"], allow_methods=["*"], allow_headers=["*"], allow_credentials=True)
+ALLOWED_ORIGINS = {"http://127.0.0.1:5173", "http://localhost:5173"}
+app.add_middleware(CORSMiddleware, allow_origins=sorted(ALLOWED_ORIGINS), allow_methods=["*"], allow_headers=["*"], allow_credentials=True)
+
+@app.middleware("http")
+async def protect_cookie_mutations(request: Request, call_next):
+    if request.method in {"POST", "PUT", "PATCH", "DELETE"} and request.url.path != "/api/auth/login" and request.cookies.get(SESSION_COOKIE):
+        token = request.cookies[SESSION_COOKIE]
+        if not hmac.compare_digest(csrf_for(token), request.headers.get("x-csrf-token", "")):
+            return JSONResponse(status_code=403, content={"detail": "Bezbednosna provera nije prošla. Osvežite stranicu i pokušajte ponovo."})
+    return await call_next(request)
 
 def db():
     session = SessionLocal()
@@ -97,18 +120,50 @@ def db():
 
 ROLES = {"admin", "operator", "director"}
 SESSION_COOKIE = "cerato_session"
+password_hasher = PasswordHasher(time_cost=2, memory_cost=19456, parallelism=1, hash_len=32, salt_len=16, type=Type.ID)
 def password_hash(password: str) -> str:
-    salt = secrets.token_bytes(16)
-    digest = hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1)
-    return f"scrypt${salt.hex()}${digest.hex()}"
+    return password_hasher.hash(password)
 
 def verify_password(password: str, encoded: str) -> bool:
     try:
+        if encoded.startswith("$argon2id$"):
+            password_hasher.verify(encoded, password)
+            return True
         scheme, salt_hex, digest_hex = encoded.split("$", 2)
         if scheme != "scrypt": return False
         digest = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt_hex), n=2**14, r=8, p=1)
         return hmac.compare_digest(digest.hex(), digest_hex)
-    except (ValueError, TypeError): return False
+    except (ValueError, TypeError, InvalidHashError, VerifyMismatchError): return False
+
+def csrf_for(token: str) -> str:
+    return hmac.new(token.encode(), b"cerato-lux-csrf-v1", hashlib.sha256).hexdigest()
+
+LOGIN_WINDOW = timedelta(minutes=15)
+LOGIN_LOCK = timedelta(minutes=15)
+def throttle_key(scope: str) -> str:
+    return hashlib.sha256(scope.encode()).hexdigest()
+
+def throttle_state(session: Session, keys: list[str], now: datetime) -> bool:
+    rows = session.query(LoginThrottle).filter(LoginThrottle.key.in_(keys)).all()
+    return any(row.locked_until and row.locked_until > now for row in rows)
+
+def record_login_failure(session: Session, keys: list[str], now: datetime):
+    # Row locks prevent parallel requests from losing failure increments on PostgreSQL.
+    rows = {row.key: row for row in session.query(LoginThrottle).filter(LoginThrottle.key.in_(keys)).with_for_update().all()}
+    limits = {keys[0]: 5, keys[1]: 30}
+    for key in keys:
+        row = rows.get(key)
+        if row is None:
+            row = LoginThrottle(key=key, failures=0, window_started=now)
+            session.add(row)
+        if row.window_started + LOGIN_WINDOW <= now:
+            row.failures = 0
+            row.window_started = now
+            row.locked_until = None
+        row.failures += 1
+        if row.failures >= limits[key]:
+            row.locked_until = now + LOGIN_LOCK
+    session.commit()
 
 def user_json(user: User):
     return {"id": user.id, "username": user.username, "full_name": user.full_name, "role": user.role, "active": user.active, "created_at": user.created_at.isoformat()}
@@ -120,7 +175,20 @@ def current_user(request: Request, session: Session = Depends(db)) -> User:
     if not auth or auth.expires_at <= datetime.utcnow(): raise HTTPException(401, "Sesija je istekla. Prijavite se ponovo.")
     user = session.get(User, auth.user_id)
     if not user or not user.active: raise HTTPException(401, "Korisnički nalog nije aktivan.")
+    security = session.get(UserSecurity, user.id)
+    if security and security.must_change_password and request.url.path not in {"/api/auth/me", "/api/auth/logout", "/api/auth/change-password"}:
+        raise HTTPException(403, "Promenite lozinku pre nego što nastavite.")
     return user
+
+def password_change_required(session: Session, user: User) -> bool:
+    security = session.get(UserSecurity, user.id)
+    return bool(security and security.must_change_password)
+
+def require_csrf(request: Request):
+    token = request.cookies.get(SESSION_COOKIE)
+    supplied = request.headers.get("x-csrf-token", "")
+    if not token or not hmac.compare_digest(csrf_for(token), supplied):
+        raise HTTPException(403, "Bezbednosna provera nije prošla. Osvežite stranicu i pokušajte ponovo.")
 
 def require_admin(user: User = Depends(current_user)) -> User:
     if user.role != "admin": raise HTTPException(403, "Ovu radnju može da izvrši samo administrator.")
@@ -148,11 +216,12 @@ class ReportIn(BaseModel):
     notes: str = ""
     weather: str = ""
 
-class LoginIn(BaseModel): username: str; password: str
+class LoginIn(BaseModel): username: str = Field(min_length=1, max_length=80); password: str = Field(min_length=1, max_length=1024)
+class PasswordChangeIn(BaseModel): current_password: str = Field(min_length=1, max_length=1024); new_password: str = Field(min_length=12, max_length=1024)
 class UserIn(BaseModel):
     username: str
     full_name: str
-    password: str = Field(min_length=10)
+    password: str = Field(min_length=12, max_length=1024)
     role: str
 
 def site_json(s: Site, dbs: Session):
@@ -181,16 +250,41 @@ def health(): return {"ok":True,"app":"Luks Elektro — Terenski dnevnik"}
 
 @app.post("/api/auth/login")
 def login(data: LoginIn, response: Response, request: Request, session: Session = Depends(db)):
-    user = session.query(User).filter_by(username=data.username.strip().lower()).first()
+    origin = request.headers.get("origin")
+    expected_origin = f"{request.url.scheme}://{request.url.netloc}"
+    if origin and origin.rstrip("/") != expected_origin and origin.rstrip("/") not in ALLOWED_ORIGINS:
+        raise HTTPException(403, "Poreklo zahteva nije dozvoljeno.")
+    normalized_username = data.username.strip().lower()
+    client_ip = request.client.host if request.client else "unknown"
+    keys = [throttle_key(f"account\0{client_ip}\0{normalized_username}"), throttle_key(f"ip\0{client_ip}")]
+    now = datetime.utcnow()
+    session.query(LoginThrottle).filter(LoginThrottle.window_started < now - timedelta(days=1)).delete(synchronize_session=False)
+    if throttle_state(session, keys, now):
+        raise HTTPException(429, "Previše neuspešnih pokušaja prijave. Sačekajte 15 minuta pa pokušajte ponovo.")
+    user = session.query(User).filter_by(username=normalized_username).first()
     if not user or not user.active or not verify_password(data.password, user.password_hash):
+        record_login_failure(session, keys, now)
         raise HTTPException(401, "Korisničko ime ili lozinka nisu ispravni.")
+    security = session.get(UserSecurity, user.id)
+    if security is None:
+        security = UserSecurity(user_id=user.id, must_change_password=False)
+        session.add(security)
+    if len(data.password) < 12:
+        security.must_change_password = True
+    session.query(LoginThrottle).filter(LoginThrottle.key.in_(keys)).delete(synchronize_session=False)
     token = secrets.token_urlsafe(32)
+    session.query(AuthSession).filter(AuthSession.expires_at <= datetime.utcnow()).delete(synchronize_session=False)
     session.add(AuthSession(user_id=user.id, token_hash=hashlib.sha256(token.encode()).hexdigest(), expires_at=datetime.utcnow()+timedelta(days=14)))
     session.commit()
-    response.set_cookie(SESSION_COOKIE, token, httponly=True, secure=request.url.scheme == "https", samesite="lax", max_age=14*24*60*60, path="/")
-    return {"user": user_json(user)}
+    forwarded_proto = request.headers.get("x-forwarded-proto", "").split(",", 1)[0].strip().lower()
+    response.set_cookie(SESSION_COOKIE, token, httponly=True, secure=request.url.scheme == "https" or forwarded_proto == "https", samesite="lax", max_age=14*24*60*60, path="/")
+    if user.password_hash.startswith("scrypt$") or password_hasher.check_needs_rehash(user.password_hash):
+        user.password_hash = password_hash(data.password)
+        session.commit()
+    session.refresh(security)
+    return {"user": user_json(user), "csrf_token": csrf_for(token), "must_change_password": security.must_change_password}
 
-@app.post("/api/auth/logout")
+@app.post("/api/auth/logout", dependencies=[Depends(require_csrf)])
 def logout(request: Request, response: Response, session: Session = Depends(db)):
     token=request.cookies.get(SESSION_COOKIE)
     if token:
@@ -200,14 +294,33 @@ def logout(request: Request, response: Response, session: Session = Depends(db))
     return {"ok": True}
 
 @app.get("/api/auth/me")
-def auth_me(user: User = Depends(current_user)):
-    return {"user": user_json(user)}
+def auth_me(request: Request, user: User = Depends(current_user), session: Session = Depends(db)):
+    token = request.cookies.get(SESSION_COOKIE, "")
+    return {"user": user_json(user), "csrf_token": csrf_for(token), "must_change_password": password_change_required(session, user)}
+
+@app.post("/api/auth/change-password")
+def change_password(data: PasswordChangeIn, response: Response, request: Request, user: User = Depends(current_user), session: Session = Depends(db)):
+    if not verify_password(data.current_password, user.password_hash):
+        raise HTTPException(400, "Trenutna lozinka nije ispravna.")
+    if verify_password(data.new_password, user.password_hash):
+        raise HTTPException(422, "Nova lozinka mora biti drugačija od trenutne.")
+    user.password_hash = password_hash(data.new_password)
+    security = session.get(UserSecurity, user.id)
+    if security: security.must_change_password = False
+    # Rotate the current session and revoke every other device/session.
+    session.query(AuthSession).filter_by(user_id=user.id).delete(synchronize_session=False)
+    token = secrets.token_urlsafe(32)
+    session.add(AuthSession(user_id=user.id, token_hash=hashlib.sha256(token.encode()).hexdigest(), expires_at=datetime.utcnow()+timedelta(days=14)))
+    session.commit()
+    forwarded_proto = request.headers.get("x-forwarded-proto", "").split(",", 1)[0].strip().lower()
+    response.set_cookie(SESSION_COOKIE, token, httponly=True, secure=request.url.scheme == "https" or forwarded_proto == "https", samesite="lax", max_age=14*24*60*60, path="/")
+    return {"ok": True, "csrf_token": csrf_for(token), "must_change_password": False}
 
 class UserUpdate(BaseModel):
     full_name: str
     role: str
     active: bool = True
-    password: str | None = Field(default=None, min_length=10)
+    password: str | None = Field(default=None, min_length=12, max_length=1024)
 
 @app.get("/api/admin/users")
 def list_users(session: Session = Depends(db), admin: User = Depends(require_admin)):

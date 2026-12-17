@@ -407,6 +407,12 @@ button.module-card:hover .module-open svg{transform:translateX(3px)}
 .profile-chevron{flex:none;color:#788179;transition:transform .15s}
 .profile-trigger[aria-expanded="true"] .profile-chevron{transform:rotate(180deg)}
 .profile-dropdown{position:absolute;top:calc(100% + 10px);right:0;width:190px;padding:6px;border:1px solid #e6e9e5;border-radius:12px;background:#fff;animation:profile-pop .14s ease-out}
+.profile-dropdown{width:220px}
+.profile-menu-item{width:100%;min-height:42px;display:flex;align-items:center;gap:10px;padding:0 10px;border:0;border-radius:9px;background:transparent;color:#4f5b52;text-align:left;font-size:13px;font-weight:600;transition:background .15s,color .15s}
+.profile-menu-item:hover{background:#f4f7f4;color:#245b40}
+.profile-menu-item svg{flex:none;color:#5a7960}
+.profile-menu-dot{width:17px;height:17px;flex:none;display:grid;place-items:center}
+.profile-menu-dot:after{content:"";width:6px;height:6px;border-radius:50%;background:#849189}
 .profile-dropdown-user{display:flex;align-items:center;gap:11px;padding:10px 9px 13px}
 .profile-dropdown-user>span:last-child{min-width:0;display:grid;gap:4px}
 .profile-dropdown-user strong{overflow:hidden;color:#252a26;font-size:13px;text-overflow:ellipsis;white-space:nowrap}
@@ -415,7 +421,7 @@ button.module-card:hover .module-open svg{transform:translateX(3px)}
 .profile-logout{width:100%;min-height:42px;display:flex;align-items:center;gap:10px;padding:0 10px;border:0;border-radius:9px;background:transparent;color:#9e3f36;text-align:left;font-size:13px;font-weight:650;transition:background .15s}
 .profile-logout:hover{background:#fff2ef}
 @keyframes profile-pop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
-@media(max-width:600px){.profile-trigger{min-height:46px;gap:7px;padding-right:6px}.profile-avatar{width:34px;height:34px}.profile-copy strong{max-width:110px;font-size:12px}.profile-copy small{font-size:10px}.profile-chevron{width:15px}.profile-dropdown{width:min(190px,calc(100vw - 28px))}}
+@media(max-width:600px){.profile-trigger{min-height:46px;gap:7px;padding-right:6px}.profile-avatar{width:34px;height:34px}.profile-copy strong{max-width:110px;font-size:12px}.profile-copy small{font-size:10px}.profile-chevron{width:15px}.profile-dropdown{width:min(220px,calc(100vw - 28px))}}
 .app-nav-menu{position:relative;z-index:50}
 .app-nav-trigger{width:44px;height:44px;display:grid;place-items:center;border:1px solid #e3e7e2;border-radius:11px;background:#fff;color:#59645b;transition:background .15s,border-color .15s,color .15s}
 .app-nav-trigger:hover,.app-nav-trigger[aria-expanded="true"]{border-color:#d6a36e;background:#fffaf4;color:#a8490b}
@@ -438,6 +444,8 @@ button.module-card:hover .module-open svg{transform:translateX(3px)}
 .app-nav-dropdown button.selected strong{color:#245b40}
 @media(max-width:600px){:root{--app-header-height:120px}.page-overlay{padding:8px 10px 14px}.page-modal{min-height:calc(100dvh - var(--app-header-height) - 22px)}}
 @media(max-width:380px){:root{--app-header-height:124px}}
+.header-brand-group{display:flex;align-items:center;gap:14px;min-width:0}
+@media(max-width:600px){.header-brand-group{width:100%;height:auto;min-height:54px}.header-brand-group .brand-home{width:auto;height:auto;min-width:0}.header-brand-group .app-nav-trigger{width:40px;height:40px;flex:none}.header-right{width:100%;justify-content:flex-end}}
 /* Shared, calm surfaces and controls across dashboard, lists, and editor screens. */
 :root{--ui-radius-control:10px;--ui-radius-card:14px}
 .btn,.search-box,.filter-panel select,.sort-label select,.list-tools select,.date-filter,.filter-chip,.app-nav-trigger,.profile-dropdown,.app-nav-dropdown{border-radius:var(--ui-radius-control)}
@@ -562,3 +570,55 @@ input[type="checkbox"]{accent-color:var(--ui-accent)}
 .profile-trigger:disabled:hover{background:transparent;border-color:transparent}
 .app-nav-trigger:disabled:hover{background:#fff;border-color:#e3e7e2;color:#59645b}
 @media(max-width:600px){.report-form-grid .form.two-col{grid-template-columns:1fr}.report-form-grid .form.two-col>label.span-2{grid-column:auto}}
+
+/* Field report editor: calm, aligned groups with a clear primary action. */
+.report-form-grid{grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:14px 16px;padding:18px 0}
+.report-form-grid .form-section{padding:18px;border:1px solid var(--ui-border);border-radius:var(--ui-radius-card);background:#fff}
+.report-form-grid .form-section.full{grid-column:1/-1}
+.report-form-grid .form-section h3{margin:0 0 16px;font-size:16px;line-height:1.35;color:var(--ui-text)}
+.report-form-grid .form-section h3>span:first-child{width:30px;height:30px;border:1px solid #dce9de;border-radius:9px;background:#eff6f0;color:#315d3b;font-size:11px}
+.report-form-grid .form.two-col{gap:14px}
+.report-form-grid .form-section:first-child .form.two-col>label:first-child{grid-column:span 2}
+.report-form-grid .field-output{gap:7px}
+.report-form-grid .readonly-field{height:auto;min-height:44px;padding:9px 11px;border-color:var(--ui-border);border-radius:var(--ui-radius-control);font-size:13px}
+.report-form-grid .weather-box{margin-top:16px;padding:12px;border-color:#dfe9df;border-radius:12px;background:#f6faf6;gap:12px}
+.report-form-grid .weather-symbol{width:40px;height:40px;border-radius:10px;background:#e8f2e9;color:#356443}
+.report-form-grid .weather-copy{gap:4px}
+.report-form-grid .weather-copy b{font-size:14px;color:var(--ui-text)}
+.report-form-grid .weather-copy span{font-size:13px;line-height:1.45;color:var(--ui-text-secondary)}
+.report-form-grid .weather-copy small{font-size:11px;color:var(--ui-text-tertiary)}
+.report-form-grid .weather-box .compact-btn{min-height:44px;height:auto;padding-inline:14px;font-size:13px}
+.report-form-grid .weather-helper{margin:9px 0 0;font-size:12px;line-height:1.45}
+.report-form-grid .section-note{font-size:12px!important;font-weight:400;color:var(--ui-text-tertiary)!important}
+.report-form-grid .upload-area{min-height:138px;height:auto;padding:20px;border-color:#cbd9ce;border-radius:12px;background:#f9fbf9;gap:8px;transition:border-color .15s,background .15s}
+.report-form-grid .upload-area:hover{border-color:#85a88c;background:#f3f8f3}
+.report-form-grid .upload-icon{width:40px;height:40px;display:grid;place-items:center;border-radius:11px;background:#eaf3eb;color:#315d3b}
+.report-form-grid .upload-area b{font-size:14px;color:var(--ui-text)}
+.report-form-grid .upload-area span{font-size:12px;line-height:1.45;color:var(--ui-text-secondary)}
+.report-form-grid .selected-files>div{min-height:40px;align-items:center;padding:5px 8px 5px 12px;border:1px solid var(--ui-border);border-radius:10px;background:#f7faf7;font-size:12px}
+.report-modal-form .inline-error{margin:0 18px 12px}
+.report-modal-form .modal-footer{z-index:2;padding:14px 20px;border-top-color:var(--ui-border)}
+.report-modal-form .modal-footer .btn{min-height:44px;height:auto;font-size:13px}
+@media(max-width:760px){
+ .report-form-grid{grid-template-columns:1fr;gap:12px;padding:14px 0}
+ .report-form-grid .form-section{padding:16px}
+ .report-form-grid .form-section:first-child .form.two-col>label:first-child{grid-column:auto}
+ .report-form-grid .form-section h3{font-size:15px;margin-bottom:14px}
+ .report-form-grid .section-note{margin-left:0}
+ .report-form-grid .form-section.full h3{flex-wrap:wrap}
+ .report-form-grid .upload-area{min-height:132px;padding:16px}
+ .report-form-grid .weather-box{align-items:flex-start;flex-wrap:wrap}
+ .report-form-grid .weather-box .weather-copy{flex:1 1 calc(100% - 56px)}
+ .report-form-grid .weather-box .compact-btn{margin-left:52px}
+ .report-modal-form .modal-footer{padding:10px}
+ .report-modal-form .save-hint{display:none}
+ .report-modal-form .modal-footer .modal-actions{display:grid;grid-template-columns:1fr 1.2fr;width:100%;gap:8px}
+ .report-modal-form .modal-footer .modal-actions .btn:last-child{grid-column:1/-1}
+ .report-modal-form .modal-footer .btn{min-height:44px;font-size:13px;padding:0 10px}
+}
+@media(min-width:761px){.report-form-grid{grid-template-columns:minmax(0,960px);justify-content:center}.report-form-grid .form-section.full{grid-column:auto}.report-form-grid .form-section:first-child .form.two-col>label:first-child{grid-column:auto}}
+.page-modal.report-entry-modal{height:calc(100dvh - var(--app-header-height) - 46px);max-height:calc(100dvh - var(--app-header-height) - 46px);overflow:hidden}
+.report-entry-modal .report-modal-form{flex:1;min-height:0}
+.report-entry-modal .report-modal-form .report-form-scroll{overflow-y:auto;overscroll-behavior:contain}
+.report-entry-modal .modal-footer{position:static;flex:none}
+@media(max-width:600px){.page-modal.report-entry-modal{height:calc(100dvh - var(--app-header-height) - 22px);max-height:calc(100dvh - var(--app-header-height) - 22px)}}
