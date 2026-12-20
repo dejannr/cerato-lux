@@ -923,3 +923,8 @@ input[type="checkbox"]{accent-color:var(--ui-accent)}
  .detail-page .sort-control select{flex:1;min-width:0}
  .detail-page>.empty-state{padding:24px 14px}
 }
+
+/* Every modal surface uses the same full-viewport, blurred backdrop, including over the sticky header. */
+.modal-backdrop,.page-overlay{z-index:110;background:rgba(31,43,34,.24);backdrop-filter:blur(10px) saturate(.82);-webkit-backdrop-filter:blur(10px) saturate(.82)}
+.modal-backdrop{position:fixed;inset:0}
+.page-overlay{position:fixed;inset:0}
