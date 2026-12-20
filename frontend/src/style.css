@@ -830,3 +830,25 @@ input[type="checkbox"]{accent-color:var(--ui-accent)}
 @media(max-width:760px){.report-entry-page .page-head{flex-direction:row;align-items:flex-start;margin-bottom:18px}.report-entry-page .page-head>div{flex:1}.report-entry-form .report-form-grid{grid-template-columns:1fr;gap:12px;padding-bottom:16px}.report-entry-form .report-form-grid .form-section:first-child .form.two-col{grid-template-columns:1fr}.report-entry-form .report-form-grid .form-section.full .form.two-col>label.span-2{grid-column:auto}.report-entry-form .report-entry-actions .btn{width:100%}}
 .report-exit-confirm-backdrop{z-index:100;background:rgba(31,43,34,.24);backdrop-filter:blur(10px) saturate(.82);-webkit-backdrop-filter:blur(10px) saturate(.82)}
 .report-exit-confirm-backdrop>.report-exit-confirm{width:min(500px,calc(100% - 32px));border-radius:16px}
+
+.home-chart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:2px}
+.home-chart-card{min-width:0;padding:20px;border:1px solid var(--ui-border);border-radius:var(--ui-radius-card);background:var(--ui-surface)}
+.home-chart-card>header{min-height:42px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.home-chart-card h2{margin:0;color:var(--ui-text);font-size:16px;line-height:1.35;font-weight:700}
+.home-chart-card p{margin:5px 0 0;color:var(--ui-text-secondary);font-size:12px;line-height:1.45}
+.chart-period{flex:none;padding:5px 9px;border:1px solid #e1e9e1;border-radius:999px;background:#f7faf7;color:#718075;font-size:10px;font-weight:650}
+.home-chart{width:100%;height:280px;margin-top:10px}
+.home-radar-chart{height:300px;margin-top:0}
+@media(max-width:900px){.home-chart-grid{gap:12px}.home-chart-card{padding:16px}.home-chart-card h2{font-size:15px}.home-chart-card p{font-size:11px}.home-chart{height:260px}.home-radar-chart{height:280px}}
+@media(max-width:700px){.home-chart-grid{grid-template-columns:1fr;gap:12px}.home-chart-card{padding:16px}.home-chart{height:250px}.home-radar-chart{height:280px}}
+
+/* Equal card rhythm for the dashboard's KPI, shortcuts, and analytics rows. */
+.home-screen{gap:16px}
+.home-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:0;overflow:visible;border:0;border-radius:0;background:transparent}
+.home-stats>div,.home-stats>div+div,.home-stats>div:last-child{min-width:0;min-height:76px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:8px;padding:12px 16px;border:1px solid var(--ui-border);border-radius:var(--ui-radius-card);background:var(--ui-surface)}
+.home-stats span{max-width:100%;font-size:12px;line-height:1.35;color:var(--ui-text-secondary);overflow-wrap:anywhere}
+.home-stats strong{font-size:25px;line-height:1;color:#315d3b}
+.home-screen .action-grid{gap:16px}
+.home-chart-grid{gap:16px;margin-top:0}
+@media(max-width:900px){.home-screen{gap:12px}.home-stats,.home-screen .action-grid,.home-chart-grid{gap:12px}.home-stats>div,.home-stats>div+div,.home-stats>div:last-child{min-height:70px;padding:10px 12px}.home-stats span{font-size:11px}.home-stats strong{font-size:23px}}
+@media(max-width:700px){.home-screen{gap:12px}.home-stats,.home-screen .action-grid,.home-chart-grid{gap:12px}.home-stats>div,.home-stats>div+div,.home-stats>div:last-child{min-height:66px;padding:9px 9px;gap:6px}.home-stats span{font-size:10px}.home-stats strong{font-size:21px}}
