@@ -920,6 +920,28 @@ input[type="checkbox"]{accent-color:var(--ui-accent)}
  .detail-page .sort-control select{flex:1;min-width:0}
  .detail-page>.empty-state{padding:24px 14px}
 }
+@media(max-width:380px){.detail-page .detail-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}.detail-page .detail-actions .btn{width:100%;min-width:0}}
+/* Compact, balanced site-detail layout for phone-sized screens. */
+@media(max-width:700px){
+ .detail-page{gap:16px}
+ .detail-hero{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:start;gap:12px;padding:14px;min-height:0}
+ .detail-image{width:48px;height:48px;border-radius:12px}
+ .detail-image::before,.detail-image::after{display:none}
+ .detail-image>svg{width:21px;height:21px}
+ .detail-hero-text{min-width:0}
+ .detail-hero-text .eyebrow{margin:2px 0 4px;font-size:10px;letter-spacing:1.05px;line-height:1.25}
+ .detail-hero h1{font-size:clamp(19px,5.2vw,22px);line-height:1.2;letter-spacing:-.4px;overflow-wrap:anywhere}
+ .detail-hero-text>p{margin:9px 0 0;font-size:13px;line-height:1.4;align-items:flex-start}
+ .detail-hero-text>p svg{flex:none;margin-top:1px}
+ .detail-meta{margin-top:7px;font-size:12px;line-height:1.4}
+ .detail-page .detail-actions{grid-column:1/-1;position:static;width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:2px 0 0}
+ .detail-page .detail-actions .btn{width:100%;min-width:0;min-height:44px;height:auto;padding:0 10px;font-size:13px;gap:7px}
+ .detail-page>.empty-state{padding:18px 14px}
+ .detail-page>.empty-state .empty-icon{width:38px;height:38px;margin-bottom:9px}
+ .detail-page>.empty-state h2{font-size:16px;line-height:1.35}
+ .detail-page>.empty-state p{margin:6px 0 0;font-size:13px;line-height:1.45}
+}
+@media(max-width:380px){.detail-page .detail-actions{grid-template-columns:minmax(0,1fr)}}
 
 /* Every modal surface uses the same full-viewport, blurred backdrop, including over the sticky header. */
 .modal-backdrop,.page-overlay{z-index:110;background:rgba(31,43,34,.24);backdrop-filter:blur(10px) saturate(.82);-webkit-backdrop-filter:blur(10px) saturate(.82)}
