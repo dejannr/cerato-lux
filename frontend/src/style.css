@@ -706,3 +706,59 @@ input[type="checkbox"]{accent-color:var(--ui-accent)}
 .exit-confirm-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;padding:20px 22px 22px}
 .exit-confirm-actions+.inline-error{margin:0 22px 20px}
 @media(max-width:600px){.home-titlebar{align-items:center;flex-direction:row;gap:8px}.home-titlebar h1{font-size:clamp(19px,5.7vw,23px)}.home-titlebar .today-chip{flex:none;padding:7px 8px;font-size:10px;gap:5px}.exit-confirm-actions{padding:16px;flex-direction:column-reverse}.exit-confirm-actions .btn{width:100%}.exit-confirm-actions+.inline-error{margin:0 16px 16px}}
+
+/* A consistent, branded print layout used for both one report and the filtered report export. */
+.print-document{display:none}
+.print-document-meta{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 0 7mm;border-bottom:1px solid #dfe5df;color:#526257;font-size:9pt}
+.print-document-meta>strong{font-size:11pt;color:#26382d}
+.print-document-meta>span{color:#778279;text-align:right}
+.print-report{position:relative;display:block;margin:0;padding:7mm 0 0;color:#25332a;font-family:Arial,Helvetica,sans-serif;font-size:10pt;line-height:1.45;break-inside:auto}
+.print-report+.print-report{break-before:page;page-break-before:always}
+.print-report-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 0 5mm;border-bottom:2px solid #315e42}
+.print-brand>img{height:36px;width:auto}
+.print-brand .luks-wordmark strong{font-size:22px;letter-spacing:1.5px}
+.print-brand .luks-wordmark small{font-size:8px;letter-spacing:3.4px}
+.print-report-header>div:last-child{display:grid;gap:4px;text-align:right;color:#315e42;font-size:9pt;letter-spacing:.5px}
+.print-report-header>div:last-child span{color:#758078;font-size:8pt;letter-spacing:0}
+.print-report-kicker{display:flex;justify-content:space-between;margin-top:6mm;color:#718076;font-size:8pt;font-weight:700;letter-spacing:1.2px}
+.print-report-title{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:2mm 0 5mm}
+.print-report-title h1{margin:0;color:#23372a;font-size:21pt;line-height:1.18;letter-spacing:-.3px}
+.print-status{flex:none;padding:5px 9px;border:1px solid #d9e3da;border-radius:20px;color:#52705a;font-size:7pt;font-weight:700;letter-spacing:.7px}
+.print-status.sent{border-color:#cddfd0;background:#f1f7f1;color:#2d6840}
+.print-status.draft{border-color:#e6dec6;background:#faf7ed;color:#776433}
+.print-meta-grid{display:grid;grid-template-columns:1fr 1.25fr 1fr 1fr;gap:0;border:1px solid #dfe6df;border-radius:6px;overflow:hidden}
+.print-meta-grid>div{min-width:0;display:grid;align-content:start;gap:5px;padding:10px 11px;background:#f7f9f6}
+.print-meta-grid>div+div{border-left:1px solid #dfe6df}
+.print-meta-grid small{color:#7c887e;font-size:7pt;font-weight:700;letter-spacing:.65px}
+.print-meta-grid strong{color:#29382d;font-size:9pt;overflow-wrap:anywhere}
+.print-report-section{margin-top:5mm;break-inside:avoid}
+.print-report-section h2{margin:0 0 2mm;padding-bottom:1.5mm;border-bottom:1px solid #e3e9e3;color:#315e42;font-size:10pt;font-weight:700}
+.print-report-section p{margin:0;color:#3e4941;white-space:pre-wrap;overflow-wrap:anywhere}
+.print-report-section h2 small{margin-left:5px;color:#89948a;font-size:8pt;font-weight:400}
+.print-photos>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4mm;margin-top:3mm}
+.print-photos figure{margin:0;break-inside:avoid}
+.print-photos img{display:block;width:100%;height:39mm;object-fit:cover;border:1px solid #dfe6df;border-radius:3px}
+.print-photos figcaption{margin-top:1mm;color:#7a857c;font-size:7pt}
+.print-report-footer{display:flex;justify-content:space-between;gap:10px;margin-top:8mm;padding-top:3mm;border-top:1px solid #dfe5df;color:#758078;font-size:8pt}
+@media print{
+ @page{size:A4 portrait;margin:14mm 15mm 16mm}
+ html,body,#root,.app-shell{width:auto!important;min-width:0!important;min-height:0!important;margin:0!important;background:#fff!important}
+ body{color:#26352a!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ body:has(.app-main .print-document):not(:has(.page-overlay .print-document)) .app-shell>*:not(.app-main){display:none!important}
+ body:has(.app-main .print-document):not(:has(.page-overlay .print-document)) .app-main{display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
+ body:has(.app-main .print-document):not(:has(.page-overlay .print-document)) .app-main>.content{display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
+ body:has(.app-main .print-document):not(:has(.page-overlay .print-document)) .app-main>.content>*:not(.print-document){display:none!important}
+ body:has(.page-overlay .print-document) .app-shell>*:not(.page-overlay){display:none!important}
+ body:has(.page-overlay .print-document) .page-overlay{display:block!important;position:static!important;inset:auto!important;width:100%!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;overflow:visible!important;background:#fff!important}
+ body:has(.page-overlay .print-document) .page-overlay-inner{width:100%!important;max-width:none!important;margin:0!important}
+ body:has(.page-overlay .print-document) .page-modal{display:block!important;width:100%!important;min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;overflow:visible!important;border:0!important;border-radius:0!important;background:#fff!important;box-shadow:none!important}
+ body:has(.page-overlay .print-document) .page-modal>*:not(.print-document){display:none!important}
+ .print-document{display:block!important;width:100%!important;color:#25332a!important}
+ .print-report{break-inside:auto;page-break-inside:auto}
+ .print-report-section,.print-meta-grid,.print-report-header,.print-report-footer{break-inside:avoid;page-break-inside:avoid}
+ .print-photos{break-inside:auto;page-break-inside:auto}
+}
+
+.report-modal-form .modal-footer .modal-actions{display:flex;justify-content:flex-end;width:100%}
+.report-modal-form .modal-footer .modal-actions .btn{flex:none;min-width:190px}
+@media(max-width:600px){.report-modal-form .modal-footer .modal-actions{display:flex;justify-content:flex-end;width:100%}.report-modal-form .modal-footer .modal-actions .btn{flex:none;width:auto;min-width:180px}}
