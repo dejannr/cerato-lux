@@ -231,14 +231,14 @@ def report_json(r: Report, dbs: Session):
     s = dbs.get(Site, r.site_id)
     photos = dbs.query(Photo).filter_by(report_id=r.id).all()
     return {"id":r.id,"site_id":r.site_id,"site_name":s.name if s else "","site_address":s.address if s else "","report_date":r.report_date.isoformat(),"author":r.author,"status":r.status,"worker_count":r.worker_count,"vehicle_count":r.vehicle_count,"work_description":r.work_description,"notes":r.notes,"weather":r.weather,"created_at":r.created_at.isoformat(),"updated_at":r.updated_at.isoformat(),"photos":[{"id":p.id,"url":f"/uploads/{p.filename}","caption":p.caption} for p in photos]}
-def save_report(data: ReportIn, dbs: Session, existing: Report | None = None):
+def save_report(data: ReportIn, dbs: Session, existing: Report | None = None, author: str | None = None):
     if data.status not in ("draft", "sent"): raise HTTPException(422,"Neispravan status.")
     site = dbs.get(Site, data.site_id)
     if not site: raise HTTPException(404,"Gradilište nije pronađeno.")
     r = existing or Report(site_id=data.site_id, report_date=data.report_date)
     if existing and (existing.site_id != data.site_id or existing.report_date != data.report_date):
         raise HTTPException(409,"Jedan izveštaj po gradilištu i danu; promenite postojeći izveštaj.")
-    r.author=data.author; r.status=data.status
+    r.author=author or data.author; r.status=data.status
     # Retain legacy columns for compatibility with databases created by the first MVP revision.
     r.worker_ids="[]"; r.worker_names="[]"; r.crew_name=""
     r.worker_count=data.worker_count
@@ -391,12 +391,12 @@ def get_report(rid:int,db:Session=Depends(db),user:User=Depends(current_user)):
 @app.post("/api/reports")
 def create_report(data:ReportIn,db:Session=Depends(db),user:User=Depends(require_editor)):
     if db.query(Report).filter_by(site_id=data.site_id,report_date=data.report_date).first(): raise HTTPException(409,"Za ovo gradilište već postoji izveštaj za izabrani dan.")
-    return report_json(save_report(data,db),db)
+    return report_json(save_report(data,db,author=user.full_name),db)
 @app.put("/api/reports/{rid}")
 def update_report(rid:int,data:ReportIn,db:Session=Depends(db),user:User=Depends(require_editor)):
     r=db.get(Report,rid)
     if not r: raise HTTPException(404,"Izveštaj nije pronađen.")
-    return report_json(save_report(data,db,r),db)
+    return report_json(save_report(data,db,r,author=user.full_name),db)
 @app.delete("/api/reports/{rid}")
 def delete_report(rid:int,db:Session=Depends(db),user:User=Depends(require_admin)):
     r=db.get(Report,rid)
