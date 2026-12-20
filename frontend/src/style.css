@@ -375,7 +375,6 @@ button.module-card:focus-visible{outline:3px solid #e98525;outline-offset:3px}
 .module-slot .module-category{color:#99a29a}
 .module-slot>strong{margin:8px 0 7px;color:#737e75;font-size:16px;font-weight:650;letter-spacing:0}
 .module-slot .module-description{max-width:210px;color:#98a198;font-size:12px}
-.slot-status{margin-top:20px;padding:5px 9px;border:1px solid #e2e7e2;border-radius:20px;color:#8f9990;font-size:9px;font-weight:750;letter-spacing:.7px}
 .app-footer{font-size:11px}
 @media(max-width:900px){.module-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.launcher-page{padding-top:36px}}
 @media(max-width:600px){.app-header{height:auto;min-height:78px;padding:8px 14px}.brand-home{gap:10px}.header-logo>img{height:45px}.header-logo .luks-wordmark strong{font-size:21px}.header-logo .luks-wordmark small{font-size:8px;letter-spacing:3.5px}.brand-divider{height:30px}.brand-product{font-size:9px;letter-spacing:.8px}.launcher-page{padding:32px 0}.launcher-welcome{margin-bottom:32px}.launcher-welcome h1{font-size:30px}.launcher-welcome p{font-size:14px}.launcher-section-head{align-items:flex-start;gap:10px}.launcher-section-head h2{font-size:19px}.module-count{padding-top:19px;font-size:11px}.module-grid{grid-template-columns:1fr;gap:12px}.module-card{min-height:235px;padding:20px}.module-slot{min-height:210px}.auth-card{gap:14px;padding:26px 22px}.login-logo>img{height:88px}.login-logo .luks-wordmark strong{font-size:33px}.login-logo .luks-wordmark small{font-size:11px}.app-footer{font-size:9px}}
