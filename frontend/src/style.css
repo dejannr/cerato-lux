@@ -780,3 +780,53 @@ input[type="checkbox"]{accent-color:var(--ui-accent)}
 .search-box:focus-within{border-color:#789a80;outline:none;box-shadow:none}
 .search-box input,.search-box input:focus,.search-box input:focus-visible{border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important}
 .search-box:focus-within>svg{color:#315e42}
+
+/* A clear, compact back control shared by all page headers. */
+.back-link{min-height:42px;padding:0 14px 0 8px;display:inline-flex;align-items:center;gap:9px;border:1px solid #dfe6df;border-radius:999px;background:#fff;color:#536558;font-size:13px;font-weight:600;line-height:1;transition:background-color .16s ease,border-color .16s ease,color .16s ease}
+.back-link>svg{width:26px;height:26px;padding:5px;border-radius:50%;background:#eef4ee;color:#315e42;flex:none}
+.back-link:hover{border-color:#cbd9cc;background:#f7faf7;color:#245b40}
+.back-link:hover>svg{background:#e5efe5}
+.back-link:focus-visible{outline:2px solid #789a80;outline-offset:2px}
+.page-back{margin-bottom:14px}
+
+.app-header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);column-gap:clamp(16px,2vw,30px);padding-inline:clamp(16px,2.5vw,36px)}
+.header-brand-group{justify-self:start}
+.header-right{justify-self:end}
+.header-actions{justify-self:center;display:flex;align-items:stretch;gap:clamp(22px,3vw,44px);white-space:nowrap}
+.header-action{position:relative;min-height:52px;padding:0 2px;display:inline-flex;align-items:center;justify-content:center;gap:9px;border:0;border-radius:0;background:transparent;color:#536258;font-size:14px;font-weight:620;transition:color .16s ease}
+.header-action>svg{width:20px;height:20px;flex:none;color:#245b40}
+.header-action:hover{background:transparent;color:#245b40}
+.header-action.active{background:transparent;color:#245b40;font-weight:720}
+.header-action.active::after{position:absolute;right:0;bottom:0;left:0;height:3px;border-radius:3px 3px 0 0;background:#34794e;content:""}
+.header-action-primary{color:#245b40;font-weight:700}
+.header-action:focus-visible{outline:2px solid #789a80;outline-offset:2px}
+@media(max-width:900px) and (min-width:701px){.header-actions{gap:1px;padding:3px}.header-action{min-height:40px;padding-inline:10px;font-size:12px;gap:6px}.header-brand-group{gap:9px}.app-header{column-gap:9px;padding-inline:14px}.profile-copy{max-width:145px}.profile-copy strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+@media(max-width:700px){.app-header{display:flex;grid-template-columns:none;column-gap:0;padding-inline:14px}.header-actions{display:none}.header-brand-group{justify-self:auto}.header-right{justify-self:auto}}
+.mobile-menu-shortcuts{padding-bottom:20px;border-bottom:1px solid #e0e7e0}
+.mobile-menu-shortcuts{display:flex;align-items:center;gap:22px}
+.mobile-menu-shortcuts .mobile-menu-label{width:100%}
+.mobile-menu-shortcuts .mobile-menu-link{position:relative;display:inline-flex;width:auto;min-height:42px;padding:0 1px 5px;border:0;border-radius:0;background:transparent;color:#526257}
+.mobile-menu-shortcuts .mobile-menu-link strong{font-size:15px;color:inherit}
+.mobile-menu-shortcuts .mobile-menu-link:hover,.mobile-menu-shortcuts .mobile-menu-link.selected{background:transparent;color:#245b40}
+.mobile-menu-shortcuts .mobile-menu-link.selected::after{position:absolute;right:0;bottom:0;left:0;height:3px;border-radius:3px;background:#34794e;content:""}
+.mobile-menu-shortcuts .mobile-menu-link>svg{display:none}
+.mobile-menu-shortcuts .mobile-menu-new-report{font-weight:700}
+.mobile-menu-shortcuts .mobile-menu-new-report>svg{display:block;width:21px;height:21px;flex:none;margin-right:2px;color:#245b40}
+
+/* Report entry follows the same page frame as the report list and sites pages. */
+.report-entry-page{gap:0}
+.report-entry-page .page-head{align-items:center;margin-bottom:24px}
+.report-close{width:42px;height:42px;flex:none;border:1px solid var(--ui-border);border-radius:var(--ui-radius-control);background:var(--ui-surface);color:var(--ui-text-secondary)}
+.report-close:hover{border-color:#b9cbbd;background:#f7faf7;color:var(--ui-accent)}
+.report-entry-form{display:grid;gap:0}
+.report-entry-form .report-form-scroll{padding:0;overflow:visible}
+.report-entry-form .report-form-grid{grid-template-columns:minmax(0,1fr);align-items:start;gap:16px;padding:0 0 20px}
+.report-entry-form .report-form-grid .form-section.full{grid-column:auto}
+.report-entry-form .report-form-grid .form-section:first-child .form.two-col{grid-template-columns:repeat(3,minmax(0,1fr))}
+.report-entry-form .report-form-grid .form-section:first-child .form.two-col>label:first-child{grid-column:auto}
+.report-entry-form .report-form-grid .form-section.full .form.two-col>label.span-2{grid-column:span 1}
+.report-entry-form .report-entry-actions{padding:16px 0 0;border-top:1px solid var(--ui-border)}
+.report-entry-form .report-entry-actions .btn{min-width:190px;min-height:44px}
+@media(max-width:760px){.report-entry-page .page-head{flex-direction:row;align-items:flex-start;margin-bottom:18px}.report-entry-page .page-head>div{flex:1}.report-entry-form .report-form-grid{grid-template-columns:1fr;gap:12px;padding-bottom:16px}.report-entry-form .report-form-grid .form-section:first-child .form.two-col{grid-template-columns:1fr}.report-entry-form .report-form-grid .form-section.full .form.two-col>label.span-2{grid-column:auto}.report-entry-form .report-entry-actions .btn{width:100%}}
+.report-exit-confirm-backdrop{z-index:100;background:rgba(31,43,34,.24);backdrop-filter:blur(10px) saturate(.82);-webkit-backdrop-filter:blur(10px) saturate(.82)}
+.report-exit-confirm-backdrop>.report-exit-confirm{width:min(500px,calc(100% - 32px));border-radius:16px}
