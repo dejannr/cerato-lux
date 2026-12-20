@@ -774,3 +774,9 @@ input[type="checkbox"]{accent-color:var(--ui-accent)}
 .report-detail-panel .detail-summary{margin-top:20px}
 .report-detail-panel .detail-text-block h2{margin:0 0 7px;color:var(--ui-text);font-size:16px;line-height:1.35}
 @media(max-width:700px){.report-detail-page-head{align-items:flex-start;flex-direction:column;gap:14px}.report-detail-page-head .detail-actions{position:static;flex-direction:row;flex-wrap:wrap}.report-detail-page-head .detail-actions .btn{min-height:42px;height:auto;font-size:12px;padding:0 11px}.report-detail-panel{padding:14px}.report-detail-panel .detail-summary{margin-top:15px}}
+
+/* Search fields: one calm container border, no nested/native focus rings. */
+.search-box{border:1px solid #dfe6df;border-radius:10px;background:#fff;box-shadow:none;outline:none;transition:border-color .16s ease,background-color .16s ease}
+.search-box:focus-within{border-color:#789a80;outline:none;box-shadow:none}
+.search-box input,.search-box input:focus,.search-box input:focus-visible{border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important}
+.search-box:focus-within>svg{color:#315e42}
