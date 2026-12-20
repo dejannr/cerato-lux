@@ -988,3 +988,60 @@ input[type="checkbox"]{accent-color:var(--ui-accent)}
 @keyframes mobile-menu-fade-in{from{opacity:0}to{opacity:1}}
 @keyframes mobile-menu-fade-out{from{opacity:1}to{opacity:0}}
 @media(prefers-reduced-motion:reduce){.mobile-app-menu,.mobile-app-menu.closing{animation-duration:.01ms}}
+
+/* Site create/edit is a compact centered dialog, not a full-page sheet. */
+.modal.site-form-modal{width:min(480px,calc(100vw - 32px));max-height:calc(100dvh - 40px);overflow:hidden}
+.site-form-modal .modal-head{padding:17px 20px 13px}
+.site-form-modal>.form{gap:11px;padding:15px 20px 18px}
+.site-form-modal .modal-actions{margin-top:3px}
+@media(max-width:760px){
+ .modal-backdrop:has(.site-form-modal){align-items:center;padding:16px}
+ .modal.site-form-modal{width:min(480px,100%);max-height:calc(100dvh - 32px);border-radius:14px}
+ .site-form-modal .modal-head{padding:15px 17px 12px}
+ .site-form-modal>.form{gap:10px;padding:13px 17px 16px}
+ .site-form-modal>.form label{gap:5px}
+ .site-form-modal>.form input:not([type=checkbox]):not([type=file]){min-height:44px;height:44px}
+ .site-form-modal .modal-actions{gap:7px}
+ .site-form-modal .modal-actions .btn{min-height:42px}
+}
+.site-form-modal .address-picker-label{position:relative}
+.address-suggestions{position:relative;z-index:2;max-height:min(190px,28dvh);overflow-y:auto;background:var(--ui-surface,#fff);border:1px solid var(--ui-border,#dfe6df);border-radius:9px;padding:4px;}
+.address-suggestion{width:100%;display:flex;align-items:flex-start;gap:10px;padding:10px;border:0;border-radius:7px;background:transparent;text-align:left;color:var(--ui-text,#253329)}
+.address-suggestion:hover,.address-suggestion:focus-visible{background:var(--ui-accent-soft,#eff5ef);outline:none}
+.address-suggestion>svg{flex:none;margin-top:2px;color:var(--green,#245b40)}
+.address-suggestion span{display:grid;gap:2px;min-width:0}
+.address-suggestion strong{font-size:13px;font-weight:600;line-height:1.35}
+.address-suggestion small,.address-suggestion-state{font-size:12px;line-height:1.4;color:var(--ui-text-secondary,#738075)}
+.address-suggestion-state{padding:12px}
+.selected-location{display:flex;align-items:flex-start;gap:7px;padding:9px 10px;border:1px solid #dce8dd;border-radius:8px;background:#f4f8f4;color:#42634a;font-size:12px;line-height:1.4}
+.selected-location>svg{flex:none;margin-top:1px}
+.selected-location span{flex:1;min-width:0}
+.selected-location button{border:0;background:none;color:var(--green,#245b40);font-size:12px;font-weight:650;padding:0}
+.address-entry-hint{font-size:11px;font-weight:400;color:var(--ui-text-secondary,#738075);line-height:1.35}
+.site-form-modal>.form{max-height:calc(100dvh - 140px);overflow-y:auto;overscroll-behavior:contain}
+.location-fields{display:grid;gap:11px;padding:13px;border:1px solid var(--ui-border,#e1e8e1);border-radius:11px;background:var(--ui-bg-soft,#f8faf8)}
+.location-fields-heading{display:flex;align-items:flex-start;gap:9px;color:var(--green,#245b40)}
+.location-fields-heading>svg{flex:none;margin-top:1px}
+.location-fields-heading span{display:grid;gap:2px}
+.location-fields-heading strong{font-size:13px;line-height:1.3}
+.location-fields-heading small{font-size:11px;font-weight:400;line-height:1.4;color:var(--ui-text-secondary,#738075)}
+.location-fields>.address-picker-label{gap:5px}
+.address-suggestion{min-height:54px;align-items:center;padding:9px}
+.address-suggestion.active{background:var(--ui-accent-soft,#eff5ef)}
+.address-suggestion strong{font-size:13px}
+.address-suggestion small{font-size:11px}
+.suggestion-check{margin-left:auto;flex:none;color:var(--green,#245b40)}
+.address-suggestion-state{display:flex;align-items:center;gap:8px;min-height:44px}
+.address-search-spinner{width:15px;height:15px;border:2px solid #dce8dd;border-top-color:var(--green,#245b40);border-radius:50%;animation:spin .7s linear infinite}
+.selected-location{gap:9px;padding:10px 11px}
+.selected-location-icon{width:25px;height:25px;display:grid;place-items:center;flex:none;border-radius:50%;background:#dfede1;color:#2d6844}
+.selected-location>.selected-location-icon{flex:0 0 25px;width:25px;height:25px}
+.selected-location>span:nth-child(2){flex:1;min-width:0}
+.selected-location>span:nth-child(2){display:grid;gap:2px}
+.selected-location strong{font-size:12px}
+.selected-location small{font-size:11px;color:#607264;line-height:1.35;overflow-wrap:anywhere}
+.selected-location button{white-space:nowrap}
+@media(max-width:600px){.location-fields{padding:11px;gap:10px}.location-fields-heading small{font-size:12px}.selected-location{align-items:center}}
+
+/* Soften the shared modal backdrop and preserve clean rounded dialog corners. */
+.modal-backdrop,.page-overlay{background:rgba(31,43,34,.14);backdrop-filter:blur(3px) saturate(.96);-webkit-backdrop-filter:blur(3px) saturate(.96)}

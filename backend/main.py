@@ -7,10 +7,13 @@ import os
 import secrets
 import shutil
 import uuid
+import re
+import unicodedata
+from difflib import SequenceMatcher
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from urllib.parse import urlencode
-from urllib.request import urlopen
+from urllib.request import Request as URLRequest, urlopen
 
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, Response, UploadFile
@@ -445,6 +448,82 @@ def weather(site_id:int,report_date:date=Query(default_factory=date.today),db:Se
         return {"date":report_date.isoformat(),"temperature_min":daily["temperature_2m_min"][index],"temperature_max":daily["temperature_2m_max"][index],"precipitation_probability":daily["precipitation_probability_max"][index],"precipitation_sum":daily["precipitation_sum"][index],"wind_speed_max":daily["wind_speed_10m_max"][index],"description":weather_text(daily["weather_code"][index]),"source":"Open-Meteo","latitude":lat,"longitude":lon}
     except HTTPException: raise
     except Exception as exc: raise HTTPException(502,"Prognoza trenutno nije dostupna. Možete nastaviti bez nje.") from exc
+
+@app.get("/api/geocode")
+def geocode(q: str = Query(min_length=3, max_length=160), city: str = Query(min_length=2, max_length=100), lat: float | None = None, lon: float | None = None, user: User = Depends(current_user)):
+    """Street suggestions constrained to a selected city, backed by Photon/OSM."""
+    try:
+        city_query = city
+        params = urlencode({"street": q, "city": city, "countrycode": "RS", "limit": 12, "lat": lat if lat is not None else 44.8, "lon": lon if lon is not None else 20.46, "zoom": 13, "location_bias_scale": 0.0})
+        req = URLRequest(f"https://photon.komoot.io/structured?{params}", headers={"User-Agent": "LuksElektroTerenskiDnevnik/1.0"})
+        with urlopen(req, timeout=5) as response:
+            features = json.load(response).get("features", [])
+        normalize = _geocode_normalize
+        query_words = normalize(q).split()
+        query_city = normalize(city_query)
+        def collect(items):
+            found = []
+            for feature in items:
+                props = feature.get("properties") or {}
+                coordinates = (feature.get("geometry") or {}).get("coordinates") or []
+                if len(coordinates) < 2 or props.get("countrycode", "").lower() != "rs":
+                    continue
+                name = props.get("name") or ""
+                street = (name if props.get("type") == "street" else props.get("street") or name) or props.get("locality") or ""
+                house = props.get("housenumber")
+                address = f"{street} {house}".strip() if house and house not in street else street
+                result_city = props.get("city") or props.get("district") or props.get("county") or props.get("state") or ""
+                result_city_fields = " ".join(str(props.get(key) or "") for key in ("city", "district", "county", "state"))
+                if query_city not in normalize(result_city_fields):
+                    continue
+                result_words = normalize(address).split()
+                if not query_words or not result_words:
+                    continue
+                first_query, first_result = query_words[0], result_words[0]
+                if not (first_result.startswith(first_query) or SequenceMatcher(None, first_query, first_result).ratio() >= 0.72):
+                    continue
+                label = ", ".join(part for part in (address, props.get("postcode"), result_city) if part)
+                if not address or not result_city or not label:
+                    continue
+                address = _serbian_latin(address)
+                result_city = _serbian_latin(result_city)
+                label = _serbian_latin(label)
+                found.append({"label": label, "address": address, "city": result_city, "latitude": coordinates[1], "longitude": coordinates[0]})
+            return found
+        results = collect(features)
+        if not results:
+            params = urlencode({"q": q, "countrycode": "RS", "limit": 30, "lat": lat if lat is not None else 44.8, "lon": lon if lon is not None else 20.46, "zoom": 13, "location_bias_scale": 0.0, "layer": "street"})
+            req = URLRequest(f"https://photon.komoot.io/api/?{params}", headers={"User-Agent": "LuksElektroTerenskiDnevnik/1.0"})
+            with urlopen(req, timeout=5) as response:
+                features = json.load(response).get("features", [])
+            results = collect(features)
+            if lat is not None and lon is not None:
+                results.sort(key=lambda item: (item["latitude"] - lat) ** 2 + (item["longitude"] - lon) ** 2)
+        return {"results": results}
+    except Exception as exc:
+        raise HTTPException(502, "Pretraga adresa trenutno nije dostupna. Pokušajte ponovo.") from exc
+
+@app.get("/api/geocode/cities")
+def geocode_cities(q: str = Query(min_length=2, max_length=100), user: User = Depends(current_user)):
+    try:
+        params = urlencode({"name": q, "count": 8, "language": "sr", "countryCode": "RS"})
+        with urlopen(f"https://geocoding-api.open-meteo.com/v1/search?{params}", timeout=5) as response:
+            items = json.load(response).get("results", [])
+        return {"results": [{"name": item["name"], "admin1": item.get("admin1", ""), "admin2": item.get("admin2", ""), "latitude": item["latitude"], "longitude": item["longitude"]} for item in items if item.get("country_code") == "RS"]}
+    except Exception as exc:
+        raise HTTPException(502, "Pretraga gradova trenutno nije dostupna. Pokušajte ponovo.") from exc
+
+def _geocode_normalize(value: str) -> str:
+    cyrillic_to_latin = str.maketrans({"а":"a","б":"b","в":"v","г":"g","д":"d","ђ":"đ","е":"e","ж":"ž","з":"z","и":"i","ј":"j","к":"k","л":"l","м":"m","н":"n","о":"o","п":"p","р":"r","с":"s","т":"t","ћ":"ć","у":"u","ф":"f","х":"h","ц":"c","ч":"č","ш":"š","љ":"lj","њ":"nj","џ":"dž"})
+    text = value.lower().translate(cyrillic_to_latin)
+    text = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+    return re.sub(r"[^a-z0-9]+", " ", text).strip()
+
+def _serbian_latin(value: str) -> str:
+    for source, target in (("Љ", "Lj"), ("Њ", "Nj"), ("Џ", "Dž"), ("љ", "lj"), ("њ", "nj"), ("џ", "dž")):
+        value = value.replace(source, target)
+    return value.translate(str.maketrans({"А":"A","Б":"B","В":"V","Г":"G","Д":"D","Ђ":"Đ","Е":"E","Ж":"Ž","З":"Z","И":"I","Ј":"J","К":"K","Л":"L","М":"M","Н":"N","О":"O","П":"P","Р":"R","С":"S","Т":"T","Ћ":"Ć","У":"U","Ф":"F","Х":"H","Ц":"C","Ч":"Č","Ш":"Š","а":"a","б":"b","в":"v","г":"g","д":"d","ђ":"đ","е":"e","ж":"ž","з":"z","и":"i","ј":"j","к":"k","л":"l","м":"m","н":"n","о":"o","п":"p","р":"r","с":"s","т":"t","ћ":"ć","у":"u","ф":"f","х":"h","ц":"c","ч":"č","ш":"š"}))
+
 def weather_text(code):
     return {0:"Vedro",1:"Pretežno vedro",2:"Delimično oblačno",3:"Oblačno",45:"Magla",48:"Magla",51:"Slaba rosulja",53:"Rosulja",55:"Jaka rosulja",61:"Slaba kiša",63:"Kiša",65:"Jaka kiša",71:"Slab sneg",73:"Sneg",75:"Jak sneg",80:"Pljuskovi",81:"Pljuskovi",82:"Jaki pljuskovi",95:"Grmljavina",96:"Grmljavina",99:"Grmljavina"}.get(code,"Promenljivo")
 
