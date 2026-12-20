@@ -852,3 +852,53 @@ input[type="checkbox"]{accent-color:var(--ui-accent)}
 .home-chart-grid{gap:16px;margin-top:0}
 @media(max-width:900px){.home-screen{gap:12px}.home-stats,.home-screen .action-grid,.home-chart-grid{gap:12px}.home-stats>div,.home-stats>div+div,.home-stats>div:last-child{min-height:70px;padding:10px 12px}.home-stats span{font-size:11px}.home-stats strong{font-size:23px}}
 @media(max-width:700px){.home-screen{gap:12px}.home-stats,.home-screen .action-grid,.home-chart-grid{gap:12px}.home-stats>div,.home-stats>div+div,.home-stats>div:last-child{min-height:66px;padding:9px 9px;gap:6px}.home-stats span{font-size:10px}.home-stats strong{font-size:21px}}
+.page-title-count{margin-left:3px;color:var(--ui-text-tertiary);font-size:.76em;font-weight:550;letter-spacing:0;white-space:nowrap}
+.app-main:has(.reports-page){padding-top:24px;padding-bottom:44px}
+.reports-page .page-head{align-items:center;margin-bottom:12px}
+.reports-toolbar{display:flex;align-items:center;gap:10px;min-width:0}
+.reports-toolbar .report-search{height:44px;min-height:44px;min-width:220px;flex:1 1 300px}
+.reports-toolbar .filter-toggle{height:44px;min-height:44px;flex:none;padding-inline:14px}
+.reports-sort-label{display:flex;align-items:center;gap:7px;flex:none;color:var(--ui-text-secondary);font-size:12px}
+.reports-sort-label select{min-width:130px;min-height:44px;height:44px}
+.reports-toolbar .export-btn{height:44px;min-height:44px;flex:none;padding-inline:13px}
+.reports-page .filter-panel:not([hidden]){margin-top:8px;padding:8px 10px;gap:8px}
+.reports-page .filter-panel>label{gap:4px;font-size:12px}
+.reports-page .filter-panel select,.reports-page .filter-panel .date-filter{min-height:40px;height:40px;font-size:13px}
+.reports-page .filter-panel .filter-chip{height:40px;min-height:40px}
+.reports-page .filter-panel .filter-reset{min-height:38px}
+.filter-reset{min-height:42px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;border:0;border-radius:var(--ui-radius-control);background:transparent;color:var(--ui-accent);font-size:13px;font-weight:650;white-space:nowrap}
+.filter-reset:hover{background:#f0f5f0}
+.reports-page>.report-list,.reports-page>.empty-state{margin-top:14px}
+@media(max-width:760px){.app-main:has(.reports-page){padding-top:18px;padding-bottom:32px}.reports-page .page-head{align-items:flex-start;margin-bottom:10px}.reports-toolbar{flex-wrap:wrap;gap:8px}.reports-toolbar .report-search{flex:1 1 100%;min-width:0}.reports-toolbar .filter-toggle{padding-inline:11px}.reports-sort-label{flex:1;justify-content:space-between;gap:6px;font-size:12px}.reports-sort-label select{min-width:0;flex:1;max-width:145px}.reports-toolbar .export-btn{padding-inline:11px}.reports-page .filter-panel:not([hidden]){gap:7px;padding:8px}.reports-page .filter-panel>label{gap:4px}.reports-page .filter-panel select,.reports-page .filter-panel .date-filter{min-height:44px;height:44px;font-size:15px}.reports-page>.report-list,.reports-page>.empty-state{margin-top:10px}}
+@media(max-width:390px){.reports-sort-label>span{display:none}.reports-sort-label select{max-width:none}}
+
+/* Shared page-heading rhythm: reports, sites, admin, and report editor use the same frame. */
+.app-main:has(>.content){padding-top:24px;padding-bottom:44px}
+.content>.page-head{align-items:center;gap:20px;margin:0 0 16px}
+.content>.page-head>div{min-width:0}
+.content>.page-head h1{line-height:1.2}
+.content>.page-head p{margin-top:6px;line-height:1.5}
+.content>.page-head>.btn,.content>.page-head>.report-close{flex:none}
+/* Dashboard starts on the same top baseline as the other screens. */
+.app-main:has(>.home-screen){padding-top:24px;padding-bottom:44px}
+/* Keep the first content block tucked close to its heading, like the report editor. */
+.content{gap:16px}
+.content:not(.report-entry-page)>.page-head{margin-bottom:0}
+.report-entry-page{gap:16px}
+.report-entry-page>.page-head{margin:0}
+/* Tighten only the space around expanded filters; preserve their internal layout. */
+.reports-page{row-gap:16px}
+/* Expanded filters keep their compact outer spacing, while the first report row
+   matches the same 16px section rhythm used by sites and the report editor. */
+.reports-page .filter-panel:not([hidden]){margin-block:-8px}
+.reports-page>.report-list,.reports-page>.empty-state{margin-top:0}
+@media(max-width:760px){
+ .app-main:has(>.home-screen){padding-top:18px;padding-bottom:32px}
+ .app-main:has(>.content){padding-top:18px;padding-bottom:32px}
+ .content>.page-head{align-items:flex-start;gap:12px;margin-bottom:14px}
+ .content>.page-head>.btn{align-self:flex-start}
+ .content>.page-head>.report-close{align-self:flex-start}
+ .report-entry-page{gap:16px}
+ .report-entry-page>.page-head{margin:0}
+ .report-entry-form .report-form-grid{padding-top:0}
+}
