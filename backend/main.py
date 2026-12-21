@@ -16,7 +16,7 @@ from urllib.parse import urlencode
 from urllib.request import Request as URLRequest, urlopen
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, Response, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -410,7 +410,7 @@ def delete_report(rid:int,db:Session=Depends(db),user:User=Depends(require_admin
         db.delete(p)
     db.delete(r); db.commit(); return {"ok":True}
 @app.post("/api/reports/{rid}/photos")
-async def add_photo(rid:int,file:UploadFile=File(...),db:Session=Depends(db),user:User=Depends(require_editor)):
+async def add_photo(rid:int,file:UploadFile=File(...),caption:str=Form(default=""),db:Session=Depends(db),user:User=Depends(require_editor)):
     if not db.get(Report,rid): raise HTTPException(404,"Izveštaj nije pronađen.")
     if file.content_type not in ("image/jpeg","image/png","image/webp"): raise HTTPException(415,"Podržani formati su JPG, PNG i WebP.")
     raw=await file.read()
@@ -427,7 +427,17 @@ async def add_photo(rid:int,file:UploadFile=File(...),db:Session=Depends(db),use
         if name!=path.name: path.rename(UPLOAD_DIR/name)
     except Exception:
         path.unlink(missing_ok=True); raise HTTPException(415,"Fajl nije ispravna fotografija.")
-    p=Photo(report_id=rid,filename=name); db.add(p); db.commit(); db.refresh(p); return {"id":p.id,"url":f"/uploads/{p.filename}","caption":""}
+    p=Photo(report_id=rid,filename=name,caption=caption.strip()[:240]); db.add(p); db.commit(); db.refresh(p); return {"id":p.id,"url":f"/uploads/{p.filename}","caption":p.caption}
+
+@app.patch("/api/photos/{photo_id}")
+def update_photo_caption(photo_id:int,payload:dict,db:Session=Depends(db),user:User=Depends(require_editor)):
+    photo=db.get(Photo,photo_id)
+    if not photo: raise HTTPException(404,"Fotografija nije pronađena.")
+    caption=payload.get("caption","")
+    if not isinstance(caption,str): raise HTTPException(422,"Opis fotografije nije ispravan.")
+    photo.caption=caption.strip()[:240]
+    db.commit()
+    return {"id":photo.id,"caption":photo.caption}
 
 @app.get("/api/weather")
 def weather(site_id:int,report_date:date=Query(default_factory=date.today),db:Session=Depends(db),user:User=Depends(current_user)):
