@@ -260,9 +260,6 @@ def current_user(request: Request, session: Session = Depends(db)) -> User:
     if not auth or auth.expires_at <= datetime.utcnow(): raise HTTPException(401, "Sesija je istekla. Prijavite se ponovo.")
     user = session.get(User, auth.user_id)
     if not user or not user.active: raise HTTPException(401, "Korisnički nalog nije aktivan.")
-    security = session.get(UserSecurity, user.id)
-    if security and security.must_change_password and request.url.path not in {"/api/auth/me", "/api/auth/logout", "/api/auth/change-password"}:
-        raise HTTPException(403, "Promenite lozinku pre nego što nastavite.")
     return user
 
 def session_usage_ref(request: Request) -> str | None:
@@ -318,11 +315,11 @@ class UsageEventIn(BaseModel):
 USAGE_SCREENS = {"launcher", "home", "reports", "sites", "site-detail", "users"}
 USAGE_MODALS = {"", "report", "detail", "site", "site-edit", "password"}
 
-class PasswordChangeIn(BaseModel): current_password: str = Field(min_length=1, max_length=1024); new_password: str = Field(min_length=12, max_length=1024)
+class PasswordChangeIn(BaseModel): current_password: str = Field(min_length=1, max_length=1024); new_password: str = Field(min_length=1, max_length=1024)
 class UserIn(BaseModel):
     username: str
     full_name: str
-    password: str = Field(min_length=12, max_length=1024)
+    password: str = Field(min_length=1, max_length=1024)
     role: str
 
 def site_json(s: Site, dbs: Session):
@@ -371,8 +368,7 @@ def login(data: LoginIn, response: Response, request: Request, session: Session 
     if security is None:
         security = UserSecurity(user_id=user.id, must_change_password=False)
         session.add(security)
-    if len(data.password) < 12:
-        security.must_change_password = True
+    security.must_change_password = False
     session.query(LoginThrottle).filter(LoginThrottle.key.in_(keys)).delete(synchronize_session=False)
     token = secrets.token_urlsafe(32)
     session.query(AuthSession).filter(AuthSession.expires_at <= datetime.utcnow()).delete(synchronize_session=False)
@@ -440,7 +436,7 @@ class UserUpdate(BaseModel):
     full_name: str
     role: str
     active: bool = True
-    password: str | None = Field(default=None, min_length=12, max_length=1024)
+    password: str | None = Field(default=None, min_length=1, max_length=1024)
 
 @app.get("/api/admin/users")
 def list_users(session: Session = Depends(db), admin: User = Depends(require_admin)):

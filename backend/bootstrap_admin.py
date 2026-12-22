@@ -13,9 +13,9 @@ from backend.main import SessionLocal, User, password_hash
 def main() -> None:
     username = input("Admin username: ").strip().lower()
     full_name = input("Luks Elektro admin full name: ").strip()
-    password = getpass.getpass("Initial password (at least 10 characters): ")
-    if len(password) < 10:
-        raise SystemExit("Password must contain at least 10 characters.")
+    password = getpass.getpass("Initial password: ")
+    if not password:
+        raise SystemExit("Password cannot be empty.")
     session = SessionLocal()
     try:
         if session.query(User).filter_by(role="admin", active=True).count():
