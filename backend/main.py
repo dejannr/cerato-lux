@@ -25,6 +25,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sess
 from PIL import Image
 from argon2 import PasswordHasher, Type
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
+from backend.usage_log import record_usage
 
 load_dotenv()
 ROOT = Path(__file__).resolve().parent.parent
@@ -160,11 +161,42 @@ app.add_middleware(CORSMiddleware, allow_origins=sorted(ALLOWED_ORIGINS), allow_
 
 @app.middleware("http")
 async def protect_cookie_mutations(request: Request, call_next):
+    started = datetime.utcnow()
+    usage_user = None
+    usage_session_ref = None
+    token = request.cookies.get(SESSION_COOKIE)
+    if token and request.url.path.startswith("/api/"):
+        # This is intentionally metadata-only: no body, query string, address or IP.
+        try:
+            with SessionLocal() as usage_db:
+                auth = usage_db.query(AuthSession).filter_by(token_hash=hashlib.sha256(token.encode()).hexdigest()).first()
+                if auth and auth.expires_at > datetime.utcnow():
+                    candidate = usage_db.get(User, auth.user_id)
+                    if candidate and candidate.active:
+                        usage_user = candidate
+                        usage_session_ref = hashlib.sha256(token.encode()).hexdigest()
+        except Exception:
+            pass
     if request.method in {"POST", "PUT", "PATCH", "DELETE"} and request.url.path != "/api/auth/login" and request.cookies.get(SESSION_COOKIE):
         token = request.cookies[SESSION_COOKIE]
         if not hmac.compare_digest(csrf_for(token), request.headers.get("x-csrf-token", "")):
             return JSONResponse(status_code=403, content={"detail": "Bezbednosna provera nije prošla. Osvežite stranicu i pokušajte ponovo."})
-    return await call_next(request)
+    response = await call_next(request)
+    path = request.url.path
+    if path.startswith("/api/") and path not in {"/api/health", "/api/usage/events"}:
+        route = request.scope.get("route")
+        route_name = getattr(route, "path", None) or path
+        params = request.scope.get("path_params", {})
+        entity_ids = {}
+        for source, target in (("rid", "report_id"), ("sid", "site_id"), ("photo_id", "photo_id")):
+            value = params.get(source)
+            if isinstance(value, int) and value > 0:
+                entity_ids[target] = value
+        record_usage("api_request", user=usage_user, session_ref=usage_session_ref,
+                     method=request.method, route=route_name, status=response.status_code,
+                     duration_ms=max(0, int((datetime.utcnow() - started).total_seconds() * 1000)),
+                     **entity_ids)
+    return response
 
 def db():
     session = SessionLocal()
@@ -233,6 +265,10 @@ def current_user(request: Request, session: Session = Depends(db)) -> User:
         raise HTTPException(403, "Promenite lozinku pre nego što nastavite.")
     return user
 
+def session_usage_ref(request: Request) -> str | None:
+    token = request.cookies.get(SESSION_COOKIE)
+    return hashlib.sha256(token.encode()).hexdigest() if token else None
+
 def password_change_required(session: Session, user: User) -> bool:
     security = session.get(UserSecurity, user.id)
     return bool(security and security.must_change_password)
@@ -270,6 +306,18 @@ class ReportIn(BaseModel):
     weather: str = ""
 
 class LoginIn(BaseModel): username: str = Field(min_length=1, max_length=80); password: str = Field(min_length=1, max_length=1024)
+class UsageEventIn(BaseModel):
+    event: str
+    screen: str | None = None
+    modal: str | None = None
+    active_seconds: int | None = Field(default=None, ge=0, le=120)
+    site_id: int | None = Field(default=None, gt=0)
+    report_id: int | None = Field(default=None, gt=0)
+    report_ids: list[int] | None = Field(default=None, max_length=500)
+
+USAGE_SCREENS = {"launcher", "home", "reports", "sites", "site-detail", "users"}
+USAGE_MODALS = {"", "report", "detail", "site", "site-edit", "password"}
+
 class PasswordChangeIn(BaseModel): current_password: str = Field(min_length=1, max_length=1024); new_password: str = Field(min_length=12, max_length=1024)
 class UserIn(BaseModel):
     username: str
@@ -336,15 +384,33 @@ def login(data: LoginIn, response: Response, request: Request, session: Session 
         user.password_hash = password_hash(data.password)
         session.commit()
     session.refresh(security)
+    record_usage("session_start", user=user, session_ref=hashlib.sha256(token.encode()).hexdigest())
     return {"user": user_json(user), "csrf_token": csrf_for(token), "must_change_password": security.must_change_password}
 
 @app.post("/api/auth/logout", dependencies=[Depends(require_csrf)])
-def logout(request: Request, response: Response, session: Session = Depends(db)):
+def logout(request: Request, response: Response, session: Session = Depends(db), user: User = Depends(current_user)):
     token=request.cookies.get(SESSION_COOKIE)
+    record_usage("session_end", user=user, session_ref=session_usage_ref(request), reason="logout")
     if token:
         session.query(AuthSession).filter_by(token_hash=hashlib.sha256(token.encode()).hexdigest()).delete()
         session.commit()
     response.delete_cookie(SESSION_COOKIE, path="/")
+    return {"ok": True}
+
+@app.post("/api/usage/events")
+def usage_event(data: UsageEventIn, request: Request, user: User = Depends(current_user)):
+    if data.event not in {"screen_view", "heartbeat", "session_ready", "page_leave", "pdf_export"}:
+        raise HTTPException(422, "Nepoznat događaj korišćenja.")
+    if data.screen is not None and data.screen not in USAGE_SCREENS:
+        raise HTTPException(422, "Nepoznat ekran.")
+    if data.modal is not None and data.modal not in USAGE_MODALS:
+        raise HTTPException(422, "Nepoznat dijalog.")
+    details = {"screen": data.screen, "modal": data.modal, "site_id": data.site_id, "report_id": data.report_id,
+               "report_ids": [item for item in (data.report_ids or []) if item > 0] or None}
+    if data.event == "heartbeat":
+        details["active_seconds"] = min(data.active_seconds or 60, 60)
+    details = {key: value for key, value in details.items() if value is not None}
+    record_usage(data.event, user=user, session_ref=session_usage_ref(request), **details)
     return {"ok": True}
 
 @app.get("/api/auth/me")
@@ -411,19 +477,21 @@ def update_user(user_id: int, data: UserUpdate, session: Session = Depends(db), 
 @app.get("/api/sites")
 def list_sites(db: Session=Depends(db), user: User=Depends(current_user)): return [site_json(s,db) for s in db.query(Site).order_by(Site.active.desc(),Site.name).all()]
 @app.post("/api/sites")
-def create_site(data: SiteIn, db: Session=Depends(db), user: User=Depends(require_editor)):
-    s=Site(**data.model_dump()); db.add(s); db.commit(); db.refresh(s); return site_json(s,db)
+def create_site(data: SiteIn, request: Request, db: Session=Depends(db), user: User=Depends(require_editor)):
+    s=Site(**data.model_dump()); db.add(s); db.commit(); db.refresh(s)
+    record_usage("business_action", user=user, session_ref=session_usage_ref(request), action="site_created", site_id=s.id)
+    return site_json(s,db)
 @app.put("/api/sites/{sid}")
-def update_site(sid:int,data:SiteIn,db:Session=Depends(db),user:User=Depends(require_editor)):
+def update_site(sid:int,data:SiteIn,request:Request,db:Session=Depends(db),user:User=Depends(require_editor)):
     s=db.get(Site,sid)
     if not s: raise HTTPException(404,"Gradilište nije pronađeno.")
     for k,v in data.model_dump().items(): setattr(s,k,v)
-    db.commit(); return site_json(s,db)
+    db.commit(); record_usage("business_action", user=user, session_ref=session_usage_ref(request), action="site_updated", site_id=s.id); return site_json(s,db)
 @app.delete("/api/sites/{sid}")
-def archive_site(sid:int,db:Session=Depends(db),user:User=Depends(require_editor)):
+def archive_site(sid:int,request:Request,db:Session=Depends(db),user:User=Depends(require_editor)):
     s=db.get(Site,sid)
     if not s: raise HTTPException(404,"Gradilište nije pronađeno.")
-    s.active=False; s.archived_on=date.today(); db.commit(); return {"ok":True}
+    s.active=False; s.archived_on=date.today(); db.commit(); record_usage("business_action", user=user, session_ref=session_usage_ref(request), action="site_archived", site_id=s.id); return {"ok":True}
 
 @app.get("/api/reports")
 def list_reports(q:str="",site_ids:str="",status:str="",from_date:date|None=None,to_date:date|None=None,with_photos:bool=False,sort:str="newest",db:Session=Depends(db),user:User=Depends(current_user)):
@@ -471,30 +539,37 @@ def report_calendar(month: str = Query(pattern=r"^\d{4}-\d{2}$"), db: Session=De
         days[day.isoformat()] = {"sent": sum(1 for site in active if site.id in sent_ids), "total": len(active), "sites": rows}
     return {"month": first.isoformat()[:7], "days": days}
 @app.get("/api/reports/{rid}")
-def get_report(rid:int,db:Session=Depends(db),user:User=Depends(current_user)):
+def get_report(rid:int,request:Request,db:Session=Depends(db),user:User=Depends(current_user)):
     r=db.get(Report,rid)
     if not r: raise HTTPException(404,"Izveštaj nije pronađen.")
+    record_usage("report_opened", user=user, session_ref=session_usage_ref(request), report_id=r.id, site_id=r.site_id)
     return report_json(r,db)
 @app.post("/api/reports")
-def create_report(data:ReportIn,db:Session=Depends(db),user:User=Depends(require_editor)):
-    return report_json(save_report(data,db,author=user.full_name),db)
+def create_report(data:ReportIn,request:Request,db:Session=Depends(db),user:User=Depends(require_editor)):
+    r=save_report(data,db,author=user.full_name)
+    record_usage("business_action", user=user, session_ref=session_usage_ref(request), action="report_created", report_id=r.id, site_id=r.site_id, report_status=r.status)
+    return report_json(r,db)
 @app.put("/api/reports/{rid}")
-def update_report(rid:int,data:ReportIn,db:Session=Depends(db),user:User=Depends(require_editor)):
+def update_report(rid:int,data:ReportIn,request:Request,db:Session=Depends(db),user:User=Depends(require_editor)):
     r=db.get(Report,rid)
     if not r: raise HTTPException(404,"Izveštaj nije pronađen.")
-    return report_json(save_report(data,db,r,author=user.full_name),db)
+    r=save_report(data,db,r,author=user.full_name)
+    record_usage("business_action", user=user, session_ref=session_usage_ref(request), action="report_updated", report_id=r.id, site_id=r.site_id, report_status=r.status)
+    return report_json(r,db)
 @app.delete("/api/reports/{rid}")
-def delete_report(rid:int,db:Session=Depends(db),user:User=Depends(require_admin)):
+def delete_report(rid:int,request:Request,db:Session=Depends(db),user:User=Depends(require_admin)):
     r=db.get(Report,rid)
     if not r: raise HTTPException(404,"Izveštaj nije pronađen.")
+    site_id=r.site_id
     for p in db.query(Photo).filter_by(report_id=rid):
         try: (UPLOAD_DIR/p.filename).unlink()
         except FileNotFoundError: pass
         db.delete(p)
-    db.delete(r); db.commit(); return {"ok":True}
+    db.delete(r); db.commit(); record_usage("business_action", user=user, session_ref=session_usage_ref(request), action="report_deleted", report_id=rid, site_id=site_id); return {"ok":True}
 @app.post("/api/reports/{rid}/photos")
-async def add_photo(rid:int,file:UploadFile=File(...),caption:str=Form(default=""),db:Session=Depends(db),user:User=Depends(require_editor)):
-    if not db.get(Report,rid): raise HTTPException(404,"Izveštaj nije pronađen.")
+async def add_photo(rid:int,request:Request,file:UploadFile=File(...),caption:str=Form(default=""),db:Session=Depends(db),user:User=Depends(require_editor)):
+    report=db.get(Report,rid)
+    if not report: raise HTTPException(404,"Izveštaj nije pronađen.")
     if file.content_type not in ("image/jpeg","image/png","image/webp"): raise HTTPException(415,"Podržani formati su JPG, PNG i WebP.")
     raw=await file.read()
     if len(raw)>12*1024*1024: raise HTTPException(413,"Fotografija može imati najviše 12 MB.")
@@ -510,16 +585,20 @@ async def add_photo(rid:int,file:UploadFile=File(...),caption:str=Form(default="
         if name!=path.name: path.rename(UPLOAD_DIR/name)
     except Exception:
         path.unlink(missing_ok=True); raise HTTPException(415,"Fajl nije ispravna fotografija.")
-    p=Photo(report_id=rid,filename=name,caption=caption.strip()[:240]); db.add(p); db.commit(); db.refresh(p); return {"id":p.id,"url":f"/uploads/{p.filename}","caption":p.caption}
+    p=Photo(report_id=rid,filename=name,caption=caption.strip()[:240]); db.add(p); db.commit(); db.refresh(p)
+    record_usage("business_action", user=user, session_ref=session_usage_ref(request), action="report_photo_added", report_id=rid, site_id=report.site_id, photo_id=p.id)
+    return {"id":p.id,"url":f"/uploads/{p.filename}","caption":p.caption}
 
 @app.patch("/api/photos/{photo_id}")
-def update_photo_caption(photo_id:int,payload:dict,db:Session=Depends(db),user:User=Depends(require_editor)):
+def update_photo_caption(photo_id:int,payload:dict,request:Request,db:Session=Depends(db),user:User=Depends(require_editor)):
     photo=db.get(Photo,photo_id)
     if not photo: raise HTTPException(404,"Fotografija nije pronađena.")
     caption=payload.get("caption","")
     if not isinstance(caption,str): raise HTTPException(422,"Opis fotografije nije ispravan.")
     photo.caption=caption.strip()[:240]
     db.commit()
+    report=db.get(Report, photo.report_id)
+    record_usage("business_action", user=user, session_ref=session_usage_ref(request), action="photo_caption_updated", report_id=photo.report_id, site_id=report.site_id if report else None, photo_id=photo.id)
     return {"id":photo.id,"caption":photo.caption}
 
 @app.get("/api/weather")

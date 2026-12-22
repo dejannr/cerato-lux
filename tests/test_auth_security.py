@@ -3,7 +3,10 @@
 import hashlib
 import os
 import secrets
+import json
+import tempfile
 import unittest
+from pathlib import Path
 from datetime import datetime, timedelta
 from datetime import date
 
@@ -87,6 +90,30 @@ class AuthenticationSecurityTests(unittest.TestCase):
         with self.assertRaises(auth.HTTPException) as raised:
             auth.report_calendar(month=f"{next_month.year:04d}-{next_month.month:02d}", db=self.session, user=auth.User(id=1, username="test", full_name="Test", password_hash="x", role="operator"))
         self.assertEqual(raised.exception.status_code, 422)
+
+    def test_usage_event_keeps_entity_ids_but_not_raw_session_cookie(self):
+        from starlette.requests import Request
+        user = auth.User(id=12, username="usage-test", full_name="Test", password_hash="unused", role="operator")
+        scope = {"type": "http", "method": "POST", "path": "/api/usage/events", "root_path": "",
+                 "scheme": "http", "query_string": b"", "headers": [(b"cookie", b"cerato_session=private-session")],
+                 "server": ("test", 80), "client": ("test", 1), "path_params": {}}
+        request = Request(scope)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "usage.jsonl"
+            old_path = os.environ.get("USAGE_LOG_PATH")
+            os.environ["USAGE_LOG_PATH"] = str(path)
+            try:
+                result = auth.usage_event(auth.UsageEventIn(event="pdf_export", site_id=4, report_ids=[21, 22]), request, user)
+            finally:
+                if old_path is None:
+                    os.environ.pop("USAGE_LOG_PATH", None)
+                else:
+                    os.environ["USAGE_LOG_PATH"] = old_path
+            contents = path.read_text()
+            row = json.loads(contents.strip())
+        self.assertTrue(result["ok"])
+        self.assertEqual((row["site_id"], row["report_ids"]), (4, [21, 22]))
+        self.assertNotIn("private-session", contents)
 
 
 if __name__ == "__main__":

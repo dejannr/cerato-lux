@@ -7,3 +7,5 @@ __pycache__/
 backend/uploads/*
 !backend/uploads/.gitkeep
 *.db
+# Local, append-only product usage telemetry (never commit user activity logs).
+data/usage/
