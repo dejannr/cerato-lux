@@ -20,7 +20,7 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request,
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, create_engine, or_
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text, create_engine, inspect, or_, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 from PIL import Image
 from argon2 import PasswordHasher, Type
@@ -46,11 +46,11 @@ class Site(Base):
     latitude: Mapped[float | None] = mapped_column(nullable=True)
     longitude: Mapped[float | None] = mapped_column(nullable=True)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    archived_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
 class Report(Base):
     __tablename__ = "reports"
-    __table_args__ = (UniqueConstraint("site_id", "report_date", name="uq_report_site_date"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     site_id: Mapped[int] = mapped_column(ForeignKey("sites.id"))
     report_date: Mapped[date] = mapped_column(Date)
@@ -104,6 +104,56 @@ class UserSecurity(Base):
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=False)
 
 Base.metadata.create_all(engine)
+
+def migrate_site_archive_date():
+    """Keep the day a site stopped being active for historical report calendars."""
+    columns = {column["name"] for column in inspect(engine).get_columns("sites")}
+    if "archived_on" not in columns:
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE sites ADD COLUMN archived_on DATE"))
+    # Legacy archived sites have no recorded date. Treat them as active through
+    # the date this migration first runs, rather than losing all historical days.
+    with engine.begin() as connection:
+        connection.execute(text("UPDATE sites SET archived_on = :today WHERE active = false AND archived_on IS NULL"), {"today": date.today()})
+
+migrate_site_archive_date()
+
+def migrate_multiple_reports_per_day():
+    """Remove the MVP's one-report-per-site/day constraint from existing databases."""
+    if engine.dialect.name == "postgresql":
+        # Existing preview databases were created with this constraint. Keep this
+        # idempotent so deployments and restarts safely converge to the new schema.
+        with engine.begin() as connection:
+            constraints=inspect(connection).get_unique_constraints("reports")
+            for item in constraints:
+                if set(item.get("column_names") or []) == {"site_id","report_date"}:
+                    quoted=engine.dialect.identifier_preparer.quote(item["name"])
+                    connection.execute(text(f"ALTER TABLE reports DROP CONSTRAINT {quoted}"))
+    elif engine.dialect.name == "sqlite":
+        constraints = inspect(engine).get_unique_constraints("reports")
+        if any(set(item.get("column_names") or []) == {"site_id", "report_date"} for item in constraints):
+            # SQLite cannot drop a table constraint in place. Rebuild only this
+            # table, preserving ids and all report data while photos keep their FK.
+            with engine.connect() as connection:
+                connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+                connection.commit()
+                try:
+                    with connection.begin():
+                        connection.exec_driver_sql("""CREATE TABLE reports_without_daily_unique (
+                            id INTEGER NOT NULL PRIMARY KEY, site_id INTEGER NOT NULL REFERENCES sites(id),
+                            report_date DATE NOT NULL, author VARCHAR(160) NOT NULL, status VARCHAR(20) NOT NULL,
+                            worker_ids TEXT NOT NULL, worker_names TEXT NOT NULL, worker_count INTEGER NOT NULL,
+                            crew_name VARCHAR(160) NOT NULL, vehicle_count INTEGER NOT NULL,
+                            work_description TEXT NOT NULL, notes TEXT NOT NULL, weather VARCHAR(180) NOT NULL,
+                            created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL)""")
+                        connection.exec_driver_sql("INSERT INTO reports_without_daily_unique SELECT * FROM reports")
+                        connection.exec_driver_sql("DROP TABLE reports")
+                        connection.exec_driver_sql("ALTER TABLE reports_without_daily_unique RENAME TO reports")
+                finally:
+                    connection.exec_driver_sql("PRAGMA foreign_keys=ON")
+                    connection.commit()
+
+migrate_multiple_reports_per_day()
 app = FastAPI(title="Luks Elektro — Terenski dnevnik API", version="0.1.0")
 ALLOWED_ORIGINS = {"http://127.0.0.1:5173", "http://localhost:5173"}
 app.add_middleware(CORSMiddleware, allow_origins=sorted(ALLOWED_ORIGINS), allow_methods=["*"], allow_headers=["*"], allow_credentials=True)
@@ -239,8 +289,9 @@ def save_report(data: ReportIn, dbs: Session, existing: Report | None = None, au
     site = dbs.get(Site, data.site_id)
     if not site: raise HTTPException(404,"Gradilište nije pronađeno.")
     r = existing or Report(site_id=data.site_id, report_date=data.report_date)
-    if existing and (existing.site_id != data.site_id or existing.report_date != data.report_date):
-        raise HTTPException(409,"Jedan izveštaj po gradilištu i danu; promenite postojeći izveštaj.")
+    if existing:
+        existing.site_id=data.site_id
+        existing.report_date=data.report_date
     r.author=author or data.author; r.status=data.status
     # Retain legacy columns for compatibility with databases created by the first MVP revision.
     r.worker_ids="[]"; r.worker_names="[]"; r.crew_name=""
@@ -372,7 +423,7 @@ def update_site(sid:int,data:SiteIn,db:Session=Depends(db),user:User=Depends(req
 def archive_site(sid:int,db:Session=Depends(db),user:User=Depends(require_editor)):
     s=db.get(Site,sid)
     if not s: raise HTTPException(404,"Gradilište nije pronađeno.")
-    s.active=False; db.commit(); return {"ok":True}
+    s.active=False; s.archived_on=date.today(); db.commit(); return {"ok":True}
 
 @app.get("/api/reports")
 def list_reports(q:str="",site_ids:str="",status:str="",from_date:date|None=None,to_date:date|None=None,with_photos:bool=False,sort:str="newest",db:Session=Depends(db),user:User=Depends(current_user)):
@@ -386,6 +437,39 @@ def list_reports(q:str="",site_ids:str="",status:str="",from_date:date|None=None
     rows=query.order_by(Report.updated_at.desc() if sort=="updated" else Report.report_date.asc() if sort=="oldest" else Report.report_date.desc()).all()
     if with_photos: rows=[r for r in rows if db.query(Photo.id).filter_by(report_id=r.id).first()]
     return [report_json(r,db) for r in rows]
+
+@app.get("/api/report-calendar")
+def report_calendar(month: str = Query(pattern=r"^\d{4}-\d{2}$"), db: Session=Depends(db), user: User=Depends(current_user)):
+    """Return site/report status by report_date for one month (all sites, all roles)."""
+    try:
+        year, month_number = (int(part) for part in month.split("-"))
+        first = date(year, month_number, 1)
+    except (ValueError, TypeError):
+        raise HTTPException(422, "Mesec kalendara nije ispravan.")
+    current_month = date.today().replace(day=1)
+    if first > current_month:
+        raise HTTPException(422, "Budući meseci nisu dostupni.")
+    next_month = date(year + (month_number == 12), 1 if month_number == 12 else month_number + 1, 1)
+    last = next_month - timedelta(days=1)
+    sites = db.query(Site).filter(Site.created_at < datetime.combine(next_month, time.min)).filter(
+        (Site.archived_on.is_(None)) | (Site.archived_on >= first)
+    ).order_by(Site.name, Site.id).all()
+    reports = db.query(Report).filter(Report.status == "sent", Report.report_date >= first, Report.report_date <= last).all()
+    sent_by_day: dict[date, set[int]] = {}
+    for report in reports:
+        sent_by_day.setdefault(report.report_date, set()).add(report.site_id)
+    days = {}
+    today_date = date.today()
+    for offset in range((last - first).days + 1):
+        day = first + timedelta(days=offset)
+        if day > today_date:
+            continue
+        active = [site for site in sites
+                  if site.created_at.date() <= day and (site.archived_on is None or day < site.archived_on)]
+        sent_ids = sent_by_day.get(day, set())
+        rows = [{"site_id": site.id, "site_name": site.name, "sent": site.id in sent_ids} for site in active]
+        days[day.isoformat()] = {"sent": sum(1 for site in active if site.id in sent_ids), "total": len(active), "sites": rows}
+    return {"month": first.isoformat()[:7], "days": days}
 @app.get("/api/reports/{rid}")
 def get_report(rid:int,db:Session=Depends(db),user:User=Depends(current_user)):
     r=db.get(Report,rid)
@@ -393,7 +477,6 @@ def get_report(rid:int,db:Session=Depends(db),user:User=Depends(current_user)):
     return report_json(r,db)
 @app.post("/api/reports")
 def create_report(data:ReportIn,db:Session=Depends(db),user:User=Depends(require_editor)):
-    if db.query(Report).filter_by(site_id=data.site_id,report_date=data.report_date).first(): raise HTTPException(409,"Za ovo gradilište već postoji izveštaj za izabrani dan.")
     return report_json(save_report(data,db,author=user.full_name),db)
 @app.put("/api/reports/{rid}")
 def update_report(rid:int,data:ReportIn,db:Session=Depends(db),user:User=Depends(require_editor)):
