@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 from datetime import datetime, timedelta
 from datetime import date
+from PIL import Image
 
 # Import the application against an isolated in-memory database, never the preview DB.
 os.environ["DATABASE_URL"] = "sqlite://"
@@ -75,6 +76,21 @@ class AuthenticationSecurityTests(unittest.TestCase):
         oldest = auth.list_reports(site_ids=str(site.id), sort="oldest", db=self.session, user=user)
         self.assertEqual([row["id"] for row in newest], [second.id, first.id])
         self.assertEqual([row["id"] for row in oldest], [first.id, second.id])
+
+    def test_uploaded_photo_applies_exif_orientation_before_optimization(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "phone-photo.jpg"
+            target = Path(directory) / "optimized.jpg"
+            image = Image.new("RGB", (40, 20), "orange")
+            exif = Image.Exif()
+            exif[274] = 6  # EXIF: rotate 90 degrees clockwise for display.
+            image.save(source, "JPEG", exif=exif)
+
+            auth.normalize_uploaded_photo(source, target)
+
+            with Image.open(target) as result:
+                self.assertEqual(result.size, (20, 40))
+                self.assertNotIn(274, result.getexif())
 
     def test_calendar_counts_unique_published_sites_and_active_history(self):
         today = date.today()

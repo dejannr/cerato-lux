@@ -22,7 +22,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text, create_engine, inspect, or_, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
-from PIL import Image
+from PIL import Image, ImageOps
 from argon2 import PasswordHasher, Type
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
 from backend.usage_log import record_usage
@@ -329,6 +329,13 @@ def report_json(r: Report, dbs: Session):
     s = dbs.get(Site, r.site_id)
     photos = dbs.query(Photo).filter_by(report_id=r.id).all()
     return {"id":r.id,"site_id":r.site_id,"site_name":s.name if s else "","site_address":s.address if s else "","report_date":r.report_date.isoformat(),"author":r.author,"status":r.status,"worker_count":r.worker_count,"vehicle_count":r.vehicle_count,"work_description":r.work_description,"notes":r.notes,"weather":r.weather,"created_at":r.created_at.isoformat(),"updated_at":r.updated_at.isoformat(),"photos":[{"id":p.id,"url":f"/uploads/{p.filename}","caption":p.caption} for p in photos]}
+
+def normalize_uploaded_photo(source_path: Path, target_path: Path) -> None:
+    """Apply camera EXIF orientation before resizing and stripping metadata."""
+    with Image.open(source_path) as original:
+        image = ImageOps.exif_transpose(original)
+        image.thumbnail((2000, 2000))
+        image.convert("RGB").save(target_path, "JPEG", quality=84, optimize=True)
 def save_report(data: ReportIn, dbs: Session, existing: Report | None = None, author: str | None = None):
     if data.status not in ("draft", "sent"): raise HTTPException(422,"Neispravan status.")
     site = dbs.get(Site, data.site_id)
@@ -581,10 +588,8 @@ async def add_photo(rid:int,request:Request,file:UploadFile=File(...),caption:st
     name=f"{uuid.uuid4().hex}{ext}"; path=UPLOAD_DIR/name
     path.write_bytes(raw)
     try:
-        with Image.open(path) as im:
-            im.thumbnail((2000,2000))
-            temp=path.with_suffix(".optimized.jpg")
-            im.convert("RGB").save(temp,"JPEG",quality=84,optimize=True)
+        temp=path.with_suffix(".optimized.jpg")
+        normalize_uploaded_photo(path,temp)
         path.unlink(); temp.rename(path); name=temp.name.removesuffix(".optimized.jpg")+".jpg"
         if name!=path.name: path.rename(UPLOAD_DIR/name)
     except Exception:
