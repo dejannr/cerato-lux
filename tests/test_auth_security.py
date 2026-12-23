@@ -63,6 +63,19 @@ class AuthenticationSecurityTests(unittest.TestCase):
         self.assertNotEqual(first.id, second.id)
         self.assertEqual(self.session.query(auth.Report).filter_by(site_id=site.id, report_date=date(2026, 12, 21)).count(), 2)
 
+    def test_report_sorting_breaks_same_date_ties_by_recency(self):
+        site = auth.Site(name="Sortiranje", address="Test 2", city="Beograd")
+        self.session.add(site)
+        self.session.commit()
+        first = auth.save_report(auth.ReportIn(site_id=site.id, report_date=date(2026, 12, 22), work_description="Prvi"), self.session)
+        second = auth.save_report(auth.ReportIn(site_id=site.id, report_date=date(2026, 12, 22), work_description="Drugi"), self.session)
+        user = auth.User(id=1, username="test", full_name="Test", password_hash="x", role="operator")
+
+        newest = auth.list_reports(site_ids=str(site.id), db=self.session, user=user)
+        oldest = auth.list_reports(site_ids=str(site.id), sort="oldest", db=self.session, user=user)
+        self.assertEqual([row["id"] for row in newest], [second.id, first.id])
+        self.assertEqual([row["id"] for row in oldest], [first.id, second.id])
+
     def test_calendar_counts_unique_published_sites_and_active_history(self):
         today = date.today()
         previous = today - timedelta(days=1)

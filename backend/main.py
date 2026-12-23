@@ -498,7 +498,15 @@ def list_reports(q:str="",site_ids:str="",status:str="",from_date:date|None=None
     if status in ("draft","sent"): query=query.filter(Report.status==status)
     if from_date: query=query.filter(Report.report_date>=from_date)
     if to_date: query=query.filter(Report.report_date<=to_date)
-    rows=query.order_by(Report.updated_at.desc() if sort=="updated" else Report.report_date.asc() if sort=="oldest" else Report.report_date.desc()).all()
+    if sort == "updated":
+        order = (Report.updated_at.desc(), Report.report_date.desc(), Report.id.desc())
+    elif sort == "oldest":
+        order = (Report.report_date.asc(), Report.created_at.asc(), Report.id.asc())
+    else:
+        # Newest work date first; when several reports share a date, the most
+        # recently created one must still appear first (e.g. after publishing).
+        order = (Report.report_date.desc(), Report.created_at.desc(), Report.id.desc())
+    rows=query.order_by(*order).all()
     if with_photos: rows=[r for r in rows if db.query(Photo.id).filter_by(report_id=r.id).first()]
     return [report_json(r,db) for r in rows]
 

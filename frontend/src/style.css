@@ -978,6 +978,15 @@ input[type="checkbox"]{accent-color:var(--ui-accent)}
 /* Expanded filters keep their compact outer spacing, while the first report row
    matches the same 16px section rhythm used by sites and the report editor. */
 .reports-page .filter-panel:not([hidden]){margin-block:-8px}
+
+/* Keep native date inputs inside the filter panel on narrow Safari/PWA viewports. */
+@media(max-width:760px){
+ .reports-page .filter-panel{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+ .reports-page .filter-panel .date-range{display:grid;grid-template-columns:minmax(0,1fr);flex:1 1 100%;width:100%;inline-size:100%;min-width:0;min-inline-size:0;max-width:100%;box-sizing:border-box}
+ .reports-page .filter-panel .date-range label{display:grid;grid-template-columns:minmax(0,1fr);width:100%;min-width:0;min-inline-size:0;max-width:100%;box-sizing:border-box}
+ .reports-page .filter-panel .date-range input.date-filter{display:block;width:100%!important;inline-size:100%!important;min-width:0!important;min-inline-size:0!important;max-width:100%!important;max-inline-size:100%!important;box-sizing:border-box;padding-inline:10px;font-size:16px;-webkit-appearance:none;appearance:none}
+ .reports-page .filter-panel .date-range input.date-filter::-webkit-date-and-time-value{min-width:0;text-align:left}
+}
 .reports-page>.report-list,.reports-page>.empty-state{margin-top:0}
 @media(max-width:760px){
  .app-main:has(>.home-screen){padding-top:18px;padding-bottom:32px}
