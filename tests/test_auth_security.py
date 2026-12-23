@@ -1,6 +1,7 @@
 """Focused regression tests for the application's authentication primitives."""
 
 import hashlib
+import io
 import os
 import secrets
 import json
@@ -91,6 +92,17 @@ class AuthenticationSecurityTests(unittest.TestCase):
             with Image.open(target) as result:
                 self.assertEqual(result.size, (20, 40))
                 self.assertNotIn(274, result.getexif())
+
+    def test_uploaded_transparent_photo_is_composited_over_white(self):
+        source = io.BytesIO()
+        image = Image.new("RGBA", (20, 20), (0, 0, 0, 0))
+        for x in range(7, 14):
+            for y in range(7, 14): image.putpixel((x, y), (220, 80, 20, 255))
+        image.save(source, "PNG")
+        normalized = Image.open(io.BytesIO(auth.normalize_uploaded_photo(source.getvalue())))
+        self.assertGreater(normalized.getpixel((0, 0))[0], 240)
+        self.assertGreater(normalized.getpixel((0, 0))[1], 240)
+        self.assertGreater(normalized.getpixel((10, 10))[0], 180)
 
     def test_calendar_counts_unique_published_sites_and_active_history(self):
         today = date.today()

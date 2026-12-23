@@ -17,12 +17,14 @@ from urllib.request import Request as URLRequest, urlopen
 
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import JSONResponse, Response as FastAPIResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text, create_engine, inspect, or_, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
-from PIL import Image, ImageOps
+from PIL import Image, ImageCms, ImageOps
+import boto3
+from botocore.exceptions import ClientError, BotoCoreError
 from argon2 import PasswordHasher, Type
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
 from backend.usage_log import record_usage
@@ -30,8 +32,14 @@ from backend.usage_log import record_usage
 load_dotenv()
 ROOT = Path(__file__).resolve().parent.parent
 DB_URL = os.getenv("DATABASE_URL", f"sqlite:///{ROOT / 'cerato_lux.db'}")
-UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", str(ROOT / "backend/uploads")))
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+SPACES_BUCKET = os.getenv("SPACES_BUCKET", "").strip()
+SPACES_REGION = os.getenv("SPACES_REGION", "fra1").strip()
+SPACES_ACCESS_KEY_ID = os.getenv("SPACES_ACCESS_KEY_ID", "").strip()
+SPACES_SECRET_ACCESS_KEY = os.getenv("SPACES_SECRET_ACCESS_KEY", "").strip()
+SPACES_ENDPOINT = f"https://{SPACES_REGION}.digitaloceanspaces.com"
+spaces = boto3.client("s3", region_name=SPACES_REGION, endpoint_url=SPACES_ENDPOINT,
+    aws_access_key_id=SPACES_ACCESS_KEY_ID or None,
+    aws_secret_access_key=SPACES_SECRET_ACCESS_KEY or None) if SPACES_ACCESS_KEY_ID and SPACES_SECRET_ACCESS_KEY else None
 connect_args = {"check_same_thread": False} if DB_URL.startswith("sqlite") else {}
 engine = create_engine(DB_URL, connect_args=connect_args, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
@@ -284,11 +292,22 @@ def require_editor(user: User = Depends(current_user)) -> User:
     if user.role not in ("admin", "operator"): raise HTTPException(403, "Nemate dozvolu za izmenu podataka.")
     return user
 
-@app.get("/uploads/{filename}")
+@app.get("/uploads/{filename:path}")
 def get_upload(filename: str, user: User = Depends(current_user)):
-    path=(UPLOAD_DIR / filename).resolve()
-    if path.parent != UPLOAD_DIR.resolve() or not path.is_file(): raise HTTPException(404,"Fotografija nije pronađena.")
-    return FileResponse(path)
+    if not filename or filename.startswith("/") or ".." in filename.split("/"):
+        raise HTTPException(404,"Fotografija nije pronađena.")
+    if not spaces or not SPACES_BUCKET:
+        raise HTTPException(503,"Skladište fotografija trenutno nije dostupno.")
+    try:
+        result=spaces.get_object(Bucket=SPACES_BUCKET,Key=filename)
+        return FastAPIResponse(content=result["Body"].read(),media_type=result.get("ContentType","image/jpeg"),headers={"Cache-Control":"private, max-age=300","X-Content-Type-Options":"nosniff"})
+    except ClientError as error:
+        code=error.response.get("Error",{}).get("Code")
+        if code in ("NoSuchKey","404","NotFound"):
+            raise HTTPException(404,"Fotografija nije pronađena.")
+        raise HTTPException(502,"Fotografija trenutno nije dostupna.")
+    except BotoCoreError:
+        raise HTTPException(502,"Fotografija trenutno nije dostupna.")
 
 class SiteIn(BaseModel): name: str; address: str; city: str = ""; latitude: float | None = None; longitude: float | None = None
 class ReportIn(BaseModel):
@@ -330,12 +349,28 @@ def report_json(r: Report, dbs: Session):
     photos = dbs.query(Photo).filter_by(report_id=r.id).all()
     return {"id":r.id,"site_id":r.site_id,"site_name":s.name if s else "","site_address":s.address if s else "","report_date":r.report_date.isoformat(),"author":r.author,"status":r.status,"worker_count":r.worker_count,"vehicle_count":r.vehicle_count,"work_description":r.work_description,"notes":r.notes,"weather":r.weather,"created_at":r.created_at.isoformat(),"updated_at":r.updated_at.isoformat(),"photos":[{"id":p.id,"url":f"/uploads/{p.filename}","caption":p.caption} for p in photos]}
 
-def normalize_uploaded_photo(source_path: Path, target_path: Path) -> None:
-    """Apply camera EXIF orientation before resizing and stripping metadata."""
-    with Image.open(source_path) as original:
+def normalize_uploaded_photo(source_bytes: bytes | Path, target_path: Path | None = None) -> bytes | None:
+    """Apply orientation and normalize color/alpha, entirely in memory."""
+    import io
+    output=io.BytesIO()
+    source=io.BytesIO(source_bytes) if isinstance(source_bytes,bytes) else source_bytes
+    with Image.open(source) as original:
         image = ImageOps.exif_transpose(original)
         image.thumbnail((2000, 2000))
-        image.convert("RGB").save(target_path, "JPEG", quality=84, optimize=True)
+        if image.mode in ("RGBA","LA") or "transparency" in image.info:
+            rgba=image.convert("RGBA")
+            background=Image.new("RGBA",rgba.size,(255,255,255,255))
+            image=Image.alpha_composite(background,rgba).convert("RGB")
+        elif image.info.get("icc_profile"):
+            try: image=ImageCms.profileToProfile(image,io.BytesIO(image.info["icc_profile"]),ImageCms.createProfile("sRGB"),outputMode="RGB")
+            except (OSError,ValueError): image=image.convert("RGB")
+        else: image=image.convert("RGB")
+        image.save(output, "JPEG", quality=84, optimize=True)
+    result=output.getvalue()
+    if target_path is not None:
+        target_path.write_bytes(result)
+        return None
+    return result
 def save_report(data: ReportIn, dbs: Session, existing: Report | None = None, author: str | None = None):
     if data.status not in ("draft", "sent"): raise HTTPException(422,"Neispravan status.")
     site = dbs.get(Site, data.site_id)
@@ -573,28 +608,33 @@ def delete_report(rid:int,request:Request,db:Session=Depends(db),user:User=Depen
     if not r: raise HTTPException(404,"Izveštaj nije pronađen.")
     site_id=r.site_id
     for p in db.query(Photo).filter_by(report_id=rid):
-        try: (UPLOAD_DIR/p.filename).unlink()
-        except FileNotFoundError: pass
+        if spaces and SPACES_BUCKET:
+            try: spaces.delete_object(Bucket=SPACES_BUCKET,Key=p.filename)
+            except BotoCoreError: raise HTTPException(502,"Fotografija nije mogla da se obriše iz skladišta.")
         db.delete(p)
     db.delete(r); db.commit(); record_usage("business_action", user=user, session_ref=session_usage_ref(request), action="report_deleted", report_id=rid, site_id=site_id); return {"ok":True}
 @app.post("/api/reports/{rid}/photos")
 async def add_photo(rid:int,request:Request,file:UploadFile=File(...),caption:str=Form(default=""),db:Session=Depends(db),user:User=Depends(require_editor)):
     report=db.get(Report,rid)
     if not report: raise HTTPException(404,"Izveštaj nije pronađen.")
+    if not spaces or not SPACES_BUCKET: raise HTTPException(503,"Skladište fotografija trenutno nije dostupno.")
     if file.content_type not in ("image/jpeg","image/png","image/webp"): raise HTTPException(415,"Podržani formati su JPG, PNG i WebP.")
     raw=await file.read()
     if len(raw)>12*1024*1024: raise HTTPException(413,"Fotografija može imati najviše 12 MB.")
-    ext={"image/jpeg":".jpg","image/png":".png","image/webp":".webp"}[file.content_type]
-    name=f"{uuid.uuid4().hex}{ext}"; path=UPLOAD_DIR/name
-    path.write_bytes(raw)
+    try: optimized=normalize_uploaded_photo(raw)
+    except Exception: raise HTTPException(415,"Fajl nije ispravna fotografija.")
+    key=f"luks_elektro/terenski_dnevnik/reports/{rid}/{uuid.uuid4().hex}.jpg"
     try:
-        temp=path.with_suffix(".optimized.jpg")
-        normalize_uploaded_photo(path,temp)
-        path.unlink(); temp.rename(path); name=temp.name.removesuffix(".optimized.jpg")+".jpg"
-        if name!=path.name: path.rename(UPLOAD_DIR/name)
+        spaces.put_object(Bucket=SPACES_BUCKET,Key=key,Body=optimized,ContentType="image/jpeg",CacheControl="private, max-age=300")
+    except (BotoCoreError,ClientError):
+        raise HTTPException(502,"Fotografija nije mogla da se sačuva. Pokušajte ponovo.")
+    p=Photo(report_id=rid,filename=key,caption=caption.strip()[:240]); db.add(p)
+    try: db.commit(); db.refresh(p)
     except Exception:
-        path.unlink(missing_ok=True); raise HTTPException(415,"Fajl nije ispravna fotografija.")
-    p=Photo(report_id=rid,filename=name,caption=caption.strip()[:240]); db.add(p); db.commit(); db.refresh(p)
+        db.rollback()
+        try: spaces.delete_object(Bucket=SPACES_BUCKET,Key=key)
+        except BotoCoreError: pass
+        raise
     record_usage("business_action", user=user, session_ref=session_usage_ref(request), action="report_photo_added", report_id=rid, site_id=report.site_id, photo_id=p.id)
     return {"id":p.id,"url":f"/uploads/{p.filename}","caption":p.caption}
 

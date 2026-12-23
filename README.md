@@ -18,7 +18,7 @@ Prototip za dnevne izveštaje sa gradilišta. Interfejs je na srpskom latinicom 
 
 ## Biblioteke
 
-Frontend koristi isti osnovni stack kao `cerato-crm`: React 19, Vite 6, `@vitejs/plugin-react` i `@untitledui/icons`. Backend koristi FastAPI, Uvicorn i SQLAlchemy 2. Baza može biti SQLite za lokalni početak ili PostgreSQL preko `psycopg`. `python-dotenv` učitava lokalnu konfiguraciju, a Pillow optimizuje fotografije.
+Frontend koristi isti osnovni stack kao `cerato-crm`: React 19, Vite 6, `@vitejs/plugin-react` i `@untitledui/icons`. Backend koristi FastAPI, Uvicorn i SQLAlchemy 2. Baza može biti SQLite za lokalni početak ili PostgreSQL preko `psycopg`. `python-dotenv` učitava lokalnu konfiguraciju, Pillow optimizuje fotografije u memoriji, a `boto3` ih čuva u DigitalOcean Spaces.
 
 CRM-ove Tiptap dodatke, `openpyxl`, `cryptography` i `nh3` nisam preneo zato što MVP nema editor imejlova, Excel uvoz/izvoz, šifrovanje CRM podataka niti prikaz HTML poruka. PDF izvoz radi kroz dijalog za štampu u pregledaču: izaberi „Sačuvaj kao PDF”.
 
@@ -30,7 +30,7 @@ Potrebni su Python 3.11 ili noviji i Node.js 20 ili noviji.
 ./start.sh
 ```
 
-Prvi start kreira `.env`, Python virtuelno okruženje, instalira zavisnosti i pokreće oba servisa. Otvori [http://127.0.0.1:5173](http://127.0.0.1:5173). API dokumentacija je na [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs). Baza i fotografije ostaju lokalno u repozitorijumu (`cerato_lux.db` i `backend/uploads/`).
+Prvi start kreira `.env`, Python virtuelno okruženje, instalira zavisnosti i pokreće oba servisa. Otvori [http://127.0.0.1:5173](http://127.0.0.1:5173). API dokumentacija je na [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs). U preview okruženju se fotografije čuvaju privatno u DigitalOcean Spaces; baza čuva samo ključ objekta i opis. Ključevi za pristup Spaces-u čuvaju se u server-side environment fajlu i ne pripadaju repozitorijumu.
 
 ## PostgreSQL
 
@@ -38,8 +38,13 @@ Za lokalni SQLite nije potrebna dodatna konfiguracija. Za PostgreSQL promeni `DA
 
 ```env
 DATABASE_URL=postgresql+psycopg://cerato_lux:lozinka@localhost:5432/cerato_lux
-UPLOAD_DIR=backend/uploads
+SPACES_BUCKET=ime-bucketa
+SPACES_REGION=fra1
+SPACES_ACCESS_KEY_ID=...
+SPACES_SECRET_ACCESS_KEY=...
 ```
+
+Objekti se smeštaju pod `luks_elektro/terenski_dnevnik/reports/{id-izveštaja}/{uuid}.jpg`, odvojeno od fajlova drugih aplikacija u istom bucketu. Bucket je privatan; backend proverava prijavljenu sesiju i posreduje pri čitanju fotografija, tako da se pristupni ključevi i direktni javni URL-ovi ne šalju browseru. Podešavanje Spaces-a je obavezno za dodavanje fotografija.
 
 Pre prvog starta napravi bazu `cerato_lux` i odgovarajućeg korisnika. Tabele se kreiraju pri pokretanju API-ja.
 
