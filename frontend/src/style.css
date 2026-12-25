@@ -1242,3 +1242,5 @@ input[type="checkbox"]{accent-color:var(--ui-accent)}
 .archive-switch{display:inline-flex;flex:0 0 38px;align-items:center;justify-content:center;vertical-align:middle;width:38px;min-width:38px;height:38px;padding:0;line-height:1}
 .archive-switch svg{display:block;width:17px;height:17px;margin:0}
 @media(max-width:700px){.page-head h1{gap:9px}.archive-switch{flex-basis:34px;width:34px;min-width:34px;height:34px}}
+.archived-site-dot{color:#7b847d}
+.archived-site-dot:before{content:"";height:6px;width:6px;border-radius:50%;background:#a6afa7}
