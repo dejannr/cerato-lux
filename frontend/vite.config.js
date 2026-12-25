@@ -1,3 +1,11 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-export default defineConfig({plugins:[react()],base:'/preview/cerato_lux/',server:{host:'127.0.0.1',port:5173,strictPort:true,allowedHosts:['dev.ceratosystems.com']}});
+export default defineConfig(({ command }) => ({
+  base: command === 'serve' ? '/preview/cerato_lux/' : '/',
+  plugins: [react()],
+  server: {
+    host: '127.0.0.1', port: 5173, strictPort: true,
+    allowedHosts: ['dev.ceratosystems.com'],
+    hmr: { host: 'dev.ceratosystems.com', protocol: 'wss', clientPort: 443, path: '/preview/cerato_lux/' }
+  }
+}));
