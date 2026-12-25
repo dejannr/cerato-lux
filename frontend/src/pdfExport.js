@@ -3,7 +3,7 @@ import regularFontUrl from './assets/fonts/DejaVuSans.ttf?url';
 import boldFontUrl from './assets/fonts/DejaVuSans-Bold.ttf?url';
 import logoUrl from './assets/luks-elektro-mark.png';
 
-const API=import.meta.env.VITE_API_URL || (import.meta.env.BASE_URL?.startsWith('/preview/') ? new URL(import.meta.env.BASE_URL.replace(/^\/preview\//,'/preview-api/').replace(/\/$/,''),window.location.origin).toString().replace(/\/$/,'') : 'http://127.0.0.1:8000');
+const API=import.meta.env.VITE_API_URL || (import.meta.env.BASE_URL?.startsWith('/preview/') ? new URL(import.meta.env.BASE_URL.replace(/^\/preview\//,'/preview-api/').replace(/\/$/,''),window.location.origin).toString().replace(/\/$/,'') : window.location.origin);
 const ORANGE=[168,73,11], DARK=[37,51,42], MUTED=[105,119,108], BORDER=[221,229,222];
 async function base64FromUrl(url){const response=await fetch(url,{credentials:'include'});if(!response.ok)throw new Error('PDF_RESOURCES_UNAVAILABLE');const bytes=new Uint8Array(await response.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(binary)}
 async function dataUrlFromUrl(url){const response=await fetch(url,{credentials:'include'});if(!response.ok)throw new Error('PHOTO_UNAVAILABLE');const blob=await response.blob();return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob)})}

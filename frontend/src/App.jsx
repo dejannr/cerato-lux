@@ -6,7 +6,7 @@ import luksLogoMark from './assets/luks-elektro-mark.png';
 
 
 const previewApiBase=import.meta.env.BASE_URL?.startsWith('/preview/')?new URL(import.meta.env.BASE_URL.replace(/^\/preview\//,'/preview-api/').replace(/\/$/,''),window.location.origin).toString().replace(/\/$/,''):null;
-const API = import.meta.env.VITE_API_URL || previewApiBase || 'http://127.0.0.1:8000';
+const API = import.meta.env.VITE_API_URL || previewApiBase || window.location.origin;
 let csrfToken='';
 const request=async(path,opts={})=>{const method=(opts.method||'GET').toUpperCase(),headers=new Headers(opts.headers||{});if(['POST','PUT','PATCH','DELETE'].includes(method)&&csrfToken)headers.set('X-CSRF-Token',csrfToken);const res=await fetch(API+path,{...opts,headers,credentials:'include'});if(!res.ok){let msg='Greška u komunikaciji sa serverom';try{msg=(await res.json()).detail||msg}catch{}const error=new Error(msg);error.status=res.status;if(res.status===401&&path!=='/api/auth/login')window.dispatchEvent(new Event('cerato-auth-expired'));throw error}if(res.status===204)return null;const data=await res.json();if(data.csrf_token)csrfToken=data.csrf_token;if(path==='/api/auth/logout')csrfToken='';return data};
 const json=(data,method='POST')=>({method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
