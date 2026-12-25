@@ -75,6 +75,7 @@ class Report(Base):
     weather: Mapped[str] = mapped_column(String(180), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 class Photo(Base):
     __tablename__ = "photos"
@@ -126,6 +127,14 @@ def migrate_site_archive_date():
         connection.execute(text("UPDATE sites SET archived_on = :today WHERE active = false AND archived_on IS NULL"), {"today": date.today()})
 
 migrate_site_archive_date()
+
+def migrate_report_archive():
+    columns = {column["name"] for column in inspect(engine).get_columns("reports")}
+    if "archived_at" not in columns:
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE reports ADD COLUMN archived_at TIMESTAMP"))
+
+migrate_report_archive()
 
 def migrate_multiple_reports_per_day():
     """Remove the MVP's one-report-per-site/day constraint from existing databases."""
@@ -347,7 +356,7 @@ def site_json(s: Site, dbs: Session):
 def report_json(r: Report, dbs: Session):
     s = dbs.get(Site, r.site_id)
     photos = dbs.query(Photo).filter_by(report_id=r.id).all()
-    return {"id":r.id,"site_id":r.site_id,"site_name":s.name if s else "","site_address":s.address if s else "","report_date":r.report_date.isoformat(),"author":r.author,"status":r.status,"worker_count":r.worker_count,"vehicle_count":r.vehicle_count,"work_description":r.work_description,"notes":r.notes,"weather":r.weather,"created_at":r.created_at.isoformat(),"updated_at":r.updated_at.isoformat(),"photos":[{"id":p.id,"url":f"/uploads/{p.filename}","caption":p.caption} for p in photos]}
+    return {"id":r.id,"site_id":r.site_id,"site_name":s.name if s else "","site_address":s.address if s else "","report_date":r.report_date.isoformat(),"author":r.author,"status":r.status,"worker_count":r.worker_count,"vehicle_count":r.vehicle_count,"work_description":r.work_description,"notes":r.notes,"weather":r.weather,"created_at":r.created_at.isoformat(),"updated_at":r.updated_at.isoformat(),"archived_at":r.archived_at.isoformat() if r.archived_at else None,"photos":[{"id":p.id,"url":f"/uploads/{p.filename}","caption":p.caption} for p in photos]}
 
 def normalize_uploaded_photo(source_bytes: bytes | Path, target_path: Path | None = None) -> bytes | None:
     """Apply orientation and normalize color/alpha, entirely in memory."""
@@ -531,9 +540,18 @@ def archive_site(sid:int,request:Request,db:Session=Depends(db),user:User=Depend
     if not s: raise HTTPException(404,"Gradilište nije pronađeno.")
     s.active=False; s.archived_on=date.today(); db.commit(); record_usage("business_action", user=user, session_ref=session_usage_ref(request), action="site_archived", site_id=s.id); return {"ok":True}
 
+@app.post("/api/sites/{sid}/restore")
+def restore_site(sid:int,request:Request,db:Session=Depends(db),user:User=Depends(require_editor)):
+    s=db.get(Site,sid)
+    if not s: raise HTTPException(404,"Gradilište nije pronađeno.")
+    s.active=True; s.archived_on=None; db.commit()
+    record_usage("business_action", user=user, session_ref=session_usage_ref(request), action="site_restored", site_id=s.id)
+    return {"ok":True}
+
 @app.get("/api/reports")
-def list_reports(q:str="",site_ids:str="",status:str="",from_date:date|None=None,to_date:date|None=None,with_photos:bool=False,sort:str="newest",db:Session=Depends(db),user:User=Depends(current_user)):
+def list_reports(q:str="",site_ids:str="",status:str="",from_date:date|None=None,to_date:date|None=None,with_photos:bool=False,sort:str="newest",include_archived:bool=False,db:Session=Depends(db),user:User=Depends(current_user)):
     query=db.query(Report)
+    if not include_archived: query=query.filter(Report.archived_at.is_(None))
     if q: query=query.filter(or_(Report.work_description.ilike(f"%{q}%"),Report.notes.ilike(f"%{q}%"),Report.author.ilike(f"%{q}%")))
     ids=[int(x) for x in site_ids.split(",") if x.strip().isdigit()]
     if ids: query=query.filter(Report.site_id.in_(ids))
@@ -602,6 +620,22 @@ def update_report(rid:int,data:ReportIn,request:Request,db:Session=Depends(db),u
     r=save_report(data,db,r,author=user.full_name)
     record_usage("business_action", user=user, session_ref=session_usage_ref(request), action="report_updated", report_id=r.id, site_id=r.site_id, report_status=r.status)
     return report_json(r,db)
+@app.post("/api/reports/{rid}/archive")
+def archive_report(rid:int,request:Request,db:Session=Depends(db),user:User=Depends(require_editor)):
+    r=db.get(Report,rid)
+    if not r: raise HTTPException(404,"Izveštaj nije pronađen.")
+    if r.archived_at is None: r.archived_at=datetime.utcnow(); db.commit()
+    record_usage("business_action", user=user, session_ref=session_usage_ref(request), action="report_archived", report_id=r.id, site_id=r.site_id)
+    return {"ok":True}
+
+@app.post("/api/reports/{rid}/restore")
+def restore_report(rid:int,request:Request,db:Session=Depends(db),user:User=Depends(require_editor)):
+    r=db.get(Report,rid)
+    if not r: raise HTTPException(404,"Izveštaj nije pronađen.")
+    r.archived_at=None; db.commit()
+    record_usage("business_action", user=user, session_ref=session_usage_ref(request), action="report_restored", report_id=r.id, site_id=r.site_id)
+    return {"ok":True}
+
 @app.delete("/api/reports/{rid}")
 def delete_report(rid:int,request:Request,db:Session=Depends(db),user:User=Depends(require_admin)):
     r=db.get(Report,rid)

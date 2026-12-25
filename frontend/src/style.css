@@ -1222,3 +1222,23 @@ input[type="checkbox"]{accent-color:var(--ui-accent)}
  .photo-download-error{font-size:11px}
 }
 @media(prefers-reduced-motion:reduce){.photo-grid .photo-thumbnail img{transition:none}}
+
+/* Archive actions: secondary lifecycle controls stay distinct from primary work actions. */
+.archive-switch{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:0 14px;border:1px solid #d9dfd9;border-radius:10px;background:#fff;color:#405247;font:600 13px inherit;cursor:pointer;transition:background .16s,border-color .16s,color .16s}
+.archive-switch:hover{background:#f4f7f3;border-color:#aebcaf;color:#263d2d}
+.archive-switch.is-active{background:#edf3ed;border-color:#b9cabb;color:#294a32}
+.archive-action,.restore-action{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.archive-action{background:#fff;color:#59655b;border:1px solid #d9dfd9}
+.archive-action:hover{background:#f5f6f3;color:#303c33;border-color:#aeb8ae}
+.restore-action{background:#edf4ed;color:#2e5738;border:1px solid #c8d8c8}
+.restore-action:hover{background:#e2eee2;border-color:#a9c2aa}
+.archived-eyebrow{color:#69766a}
+@media(max-width:700px){.page-head .archive-switch{min-height:36px;padding:0 10px;font-size:11px}.page-head>.archive-switch,.page-head>div{flex-wrap:wrap;justify-content:flex-end;gap:7px}.detail-actions .archive-action,.detail-actions .restore-action{min-width:0}}
+.archive-switch{width:42px;min-width:42px;height:42px;padding:0;border-radius:10px}
+.archive-switch svg{flex:none}
+@media(max-width:700px){.page-head .archive-switch{width:36px;min-width:36px;height:36px;padding:0}}
+/* Keep the archive control beside its list heading, like a compact view switch. */
+.page-head h1{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.archive-switch{display:inline-flex;flex:0 0 38px;align-items:center;justify-content:center;vertical-align:middle;width:38px;min-width:38px;height:38px;padding:0;line-height:1}
+.archive-switch svg{display:block;width:17px;height:17px;margin:0}
+@media(max-width:700px){.page-head h1{gap:9px}.archive-switch{flex-basis:34px;width:34px;min-width:34px;height:34px}}
